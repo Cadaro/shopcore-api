@@ -16,9 +16,11 @@ export default class StockService {
   private stockDataMapper = new StockDataMapper();
   private paginationDataMapper = new PaginationDataMapper();
 
-  private eligibleStockQuery(client?: TransactionClientContract) {
-    const query = client ? Stock.query({ client }) : Stock.query();
-    return query.where('is_visible', true).whereNull('deleted_at').where('available_qty', '>', 0);
+  private eligibleStockQuery() {
+    return Stock.query()
+      .where('is_visible', true)
+      .whereNull('deleted_at')
+      .where('available_qty', '>', 0);
   }
 
   async fetchSingleStockItem(itemId: string) {
@@ -62,12 +64,22 @@ export default class StockService {
   }
 
   async updateStock(items: Array<ItemWithQty>, trx: TransactionClientContract) {
-    for (const item of items) {
-      // Lucid wraps the affected-row count of write queries in an array
-      const [updatedRows] = await this.eligibleStockQuery(trx)
+    const sortedItems = [...items].sort((a, b) =>
+      a.itemId < b.itemId ? -1 : a.itemId > b.itemId ? 1 : 0
+    );
+    for (const item of sortedItems) {
+      const updatedRows = await trx
+        .knexQuery()
+        .from('stocks')
         .where('item_id', item.itemId)
+        .where('is_visible', true)
+        .whereNull('deleted_at')
+        .where('available_qty', '>', 0)
         .where('available_qty', '>=', item.qty)
-        .decrement('available_qty', item.qty);
+        .update({
+          available_qty: trx.knexClient.raw('?? - ?', ['available_qty', item.qty]),
+          version: trx.knexClient.raw('?? + ?', ['version', 1]),
+        });
       if (!updatedRows) {
         throw new InsufficientStockError(`Insufficient stock for item ${item.itemId}`);
       }

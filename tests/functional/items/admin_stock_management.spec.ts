@@ -5,6 +5,8 @@ import db from '@adonisjs/lucid/services/db';
 import Stock from '#models/stock';
 import AdminStockService from '#services/admin_stock_service';
 import OrderService from '#services/order_service';
+import StockService from '#services/stock_service';
+import Order from '#models/order';
 import SaveInvoice from '#services/save_invoice_service';
 import TokenService from '#services/token_service';
 import { CountryCode } from '#types/enum/country_code';
@@ -306,6 +308,144 @@ test.group('Admin stock management', () => {
     samePhotos.assertStatus(200);
     assert.deepEqual(samePhotos.body(), arrayOnly.body());
   });
+
+  for (const scenario of [
+    'order-first',
+    'patch-first-available',
+    'patch-first-empty',
+    'patch-first-hidden',
+  ] as const) {
+    test(`coordinates concurrent stock operations: ${scenario}`, async ({ assert, client }) => {
+      const { token, itemId } = await setupStock(2);
+      const user = await new CreateUser(generateRoleUser()).create();
+      const customerToken = (await new TokenService().createToken(user)).token;
+      const before = await Stock.findByOrFail('itemId', itemId);
+      const originalUpdateStock = StockService.prototype.updateStock;
+      const originalSave = Stock.prototype.save;
+      let release!: () => void;
+      let locked!: () => void;
+      const firstHasLock = new Promise<void>((resolve) => (locked = resolve));
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const stockMock = mock.method(
+        StockService.prototype,
+        'updateStock',
+        async function (this: StockService, ...args: Parameters<typeof originalUpdateStock>) {
+          await originalUpdateStock.apply(this, args);
+          if (scenario === 'order-first' && args[0].some((item) => item.itemId === itemId)) {
+            locked();
+            await gate;
+          }
+        }
+      );
+      let paused = false;
+      const saveMock = mock.method(Stock.prototype, 'save', async function (this: Stock) {
+        if (scenario !== 'order-first' && this.itemId === itemId && !paused) {
+          paused = true;
+          locked();
+          await gate;
+        }
+        return originalSave.call(this);
+      });
+      const order = () =>
+        client
+          .post('/api/orders')
+          .bearerToken(customerToken)
+          .json({
+            ...orderCreateWithAvailableStock,
+            items: [{ ...orderCreateWithAvailableStock.items[0], itemId, qty: 1 }],
+          })
+          .then((response) => response);
+      const patch = () =>
+        client
+          .patch(`/api/admin/stocks/${itemId}`)
+          .bearerToken(token)
+          .header('If-Match', `"${before.version}"`)
+          .json(
+            scenario === 'patch-first-hidden'
+              ? { isVisible: false }
+              : {
+                  availableQty:
+                    scenario === 'order-first' ? 3 : scenario === 'patch-first-empty' ? 0 : 1,
+                }
+          )
+          .then((response) => response);
+      const first = scenario === 'order-first' ? order() : patch();
+      let second: ReturnType<typeof order> | undefined;
+      const knexClient = db.connection().getWriteClient().client;
+      let onQuery: ((query: { sql: string; bindings?: unknown[] }) => void) | undefined;
+      let watchdog: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        watchdog = setTimeout(
+          () => reject(new Error('Concurrent stock operation timed out')),
+          5000
+        );
+      });
+      try {
+        await Promise.race([firstHasLock, timeout]);
+        const probe = await db.transaction();
+        try {
+          await assert.rejects(() =>
+            probe.rawQuery('SELECT id FROM stocks WHERE item_id = ? FOR UPDATE NOWAIT', [itemId])
+          );
+        } finally {
+          await probe.rollback();
+        }
+        const secondRequestedLock = new Promise<void>((resolve) => {
+          onQuery = (query) => {
+            const isExpectedQuery =
+              scenario === 'order-first'
+                ? /for update/i.test(query.sql)
+                : /^update\s+`stocks`/i.test(query.sql);
+            if (isExpectedQuery && query.bindings?.includes(itemId)) resolve();
+          };
+          knexClient.on('query', onQuery);
+        });
+        second = scenario === 'order-first' ? patch() : order();
+        await Promise.race([secondRequestedLock, timeout]);
+        release();
+        const [firstResponse, secondResponse] = await Promise.race([
+          Promise.all([first, second]),
+          timeout,
+        ]);
+        const orderResponse = scenario === 'order-first' ? firstResponse : secondResponse;
+        const patchResponse = scenario === 'order-first' ? secondResponse : firstResponse;
+        const after = await Stock.findByOrFail('itemId', itemId);
+        const orders = await Order.findManyBy({ userId: user.uuid });
+        if (scenario === 'order-first') {
+          orderResponse.assertStatus(201);
+          patchResponse.assertStatus(412);
+          assert.equal(after.availableQty, 1);
+          assert.equal(after.version, before.version + 1);
+          assert.lengthOf(orders, 1);
+          assert.equal(orders[0].orderId, orderResponse.body().orderId);
+        } else {
+          patchResponse.assertStatus(200);
+          assert.equal(patchResponse.body().version, before.version + 1);
+          if (scenario === 'patch-first-hidden' || scenario === 'patch-first-empty') {
+            orderResponse.assertStatus(409);
+            assert.equal(orderResponse.body().code, 'INSUFFICIENT_STOCK');
+            assert.equal(Boolean(after.isVisible), scenario !== 'patch-first-hidden');
+            assert.equal(after.availableQty, scenario === 'patch-first-hidden' ? 2 : 0);
+            assert.equal(after.version, before.version + 1);
+            assert.lengthOf(orders, 0);
+          } else {
+            orderResponse.assertStatus(201);
+            assert.equal(after.availableQty, 0);
+            assert.equal(after.version, before.version + 2);
+            assert.lengthOf(orders, 1);
+            assert.equal(orders[0].orderId, orderResponse.body().orderId);
+          }
+        }
+      } finally {
+        if (onQuery) knexClient.off('query', onQuery);
+        if (watchdog) clearTimeout(watchdog);
+        release();
+        await Promise.allSettled([first, ...(second ? [second] : [])]);
+        stockMock.mock.restore();
+        saveMock.mock.restore();
+      }
+    });
+  }
 
   test('serializes competing PATCH requests using the same version', async ({ assert, client }) => {
     const { token, itemId } = await setupStock();

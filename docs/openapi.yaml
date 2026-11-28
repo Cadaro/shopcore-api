@@ -1459,7 +1459,7 @@ paths:
       tags:
         - stocks
       summary: Partially update stock
-      description: Requires `products.manage`. Missing fields are unchanged; prices and photos are replaced when supplied. Deleted items cannot be updated. Read the admin stock version and send it as a single strong quoted numeric If-Match tag. Empty or identical updates do not increment the version. On a stale version, fetch the latest stock and decide which changes to resubmit; the API does not merge or retry updates.
+      description: Requires `products.manage`. Missing fields are unchanged; prices and photos are replaced when supplied. Deleted items cannot be updated. Read the admin stock version and send it as a single strong quoted numeric If-Match tag. Successful order reservations also increment this version and can make a previously read version stale. Empty or identical updates do not increment the version. On a stale version, fetch the latest stock and decide which changes to resubmit; the API does not merge or retry updates.
       x-required-permission: products.manage
       security:
         - bearerAuth: []
