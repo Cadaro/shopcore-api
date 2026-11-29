@@ -44,13 +44,22 @@ export const updateStockValidator = vine.create(
     availableQty: vine.number({ strict: true }).min(0).withoutDecimals().optional(),
     photos: stockFields.photos.clone().minLength(1).optional(),
     isVisible: vine.boolean({ strict: true }).optional(),
+    categoryIds: vine.array(vine.number({ strict: true }).positive().withoutDecimals()).optional(),
   })
 );
 
 export function rejectEmptyStockUpdateValues(body: unknown): void {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return;
   const data = body as Record<string, unknown>;
-  const fields = ['prices', 'name', 'itemDescription', 'availableQty', 'photos', 'isVisible'];
+  const fields = [
+    'prices',
+    'name',
+    'itemDescription',
+    'availableQty',
+    'photos',
+    'isVisible',
+    'categoryIds',
+  ];
   const invalid = fields.find((field) => data[field] === null || data[field] === '');
   if (invalid) {
     throw new DomainRuleException('Invalid stock update', [

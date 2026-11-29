@@ -1,5 +1,6 @@
 import { Currency } from '#types/enum/currency_code';
 import { DateTime } from 'luxon';
+import type { CategoryDto } from '#types/category';
 
 export type StockPriceDto = {
   currency: Currency;
@@ -29,6 +30,7 @@ type AdminStockFields = {
   isVisible: boolean;
   deletedAt: DateTime | null;
   version: number;
+  categories: CategoryDto[];
 };
 
 export type AdminStockItemSummaryDto = StockItemSummaryDto & AdminStockFields;
@@ -61,6 +63,7 @@ export type StockItemCreateDto = StockItemFields & {
 
 export type StockItemUpdateDto = Partial<Omit<StockItemFields, 'size'>> & {
   isVisible?: boolean;
+  categoryIds?: number[];
 };
 
 export type StockItemCreatedDto = {

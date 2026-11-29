@@ -23,6 +23,8 @@ import { PaginationQuery } from '#types/pagination';
 import paginationConfig from '#config/pagination';
 import { stockSortColumns } from '#common/pagination';
 import { DateTime } from 'luxon';
+import Category from '#models/category';
+import { lockDefaultCategoryId } from '#common/category_lock';
 
 export default class AdminStockService {
   private adminStockDataMapper = new AdminStockDataMapper();
@@ -48,6 +50,7 @@ export default class AdminStockService {
           .orderBy('id', 'asc')
           .preload('photos', (query) => query.orderBy('id'))
           .preload('prices', (query) => query.orderBy('id'))
+          .preload('categories', (query) => query.orderBy('id'))
           .paginate(page, perPage);
         const stocks: Array<AdminStockItemSummaryDto> =
           this.adminStockDataMapper.mapStockModelToAdminStockItemSummary(paginator.all());
@@ -70,6 +73,7 @@ export default class AdminStockService {
         }
         await stock.load('photos', (query) => query.orderBy('id'));
         await stock.load('prices', (query) => query.orderBy('id'));
+        await stock.load('categories', (query) => query.orderBy('id'));
         return this.adminStockDataMapper.mapStockModelToAdminStockItem(stock);
       },
       { isolationLevel: 'repeatable read' }
@@ -87,9 +91,11 @@ export default class AdminStockService {
       throw new ConflictException(`SKU ${sku} already exists`);
     }
     const createdStockItemId = await db.transaction(async (trx) => {
+      const defaultCategoryId = await lockDefaultCategoryId(trx);
       const stockModel = this.stockDataMapper.mapStockItemCreateDtoToStockModel(stock, sku);
       const { photos, prices, ...stockHead } = stockModel;
       const savedStockHead = await Stock.create(stockHead, { client: trx });
+      await savedStockHead.related('categories').attach([defaultCategoryId]);
       const savedStockPhotos = await savedStockHead.related('photos').createMany(photos);
       const savedStockPrices = await savedStockHead.related('prices').createMany(prices);
 
@@ -108,6 +114,8 @@ export default class AdminStockService {
     expectedVersion: number
   ): Promise<AdminStockItemDataDto> {
     return db.transaction(async (trx) => {
+      const defaultCategoryId =
+        update.categoryIds !== undefined ? await lockDefaultCategoryId(trx) : null;
       const stock = await Stock.query({ client: trx })
         .where('item_id', itemId)
         .whereNull('deleted_at')
@@ -120,14 +128,37 @@ export default class AdminStockService {
         throw new PreconditionFailedException('Stock version is stale');
       }
 
-      const { photos, prices, ...attributes } = update;
+      const { photos, prices, categoryIds, ...attributes } = update;
       await stock.load('photos', (query) => query.orderBy('id'));
       await stock.load('prices', (query) => query.orderBy('id'));
+      await stock.load('categories', (query) => query.orderBy('id'));
+      let nextCategoryIds: number[] | undefined;
+      if (categoryIds !== undefined) {
+        if (defaultCategoryId === null) {
+          throw new InternalServerException('Default category was not locked');
+        }
+        if (new Set(categoryIds).size !== categoryIds.length) {
+          throw new DomainRuleException('Invalid stock categories', [
+            { field: 'categoryIds', rule: 'distinct', message: 'Category IDs must be unique' },
+          ]);
+        }
+        nextCategoryIds = categoryIds.length ? categoryIds : [defaultCategoryId];
+        const found = await Category.query({ client: trx }).whereIn('id', nextCategoryIds);
+        if (found.length !== nextCategoryIds.length) {
+          throw new DomainRuleException('Invalid stock categories', [
+            { field: 'categoryIds', rule: 'exists', message: 'Category does not exist' },
+          ]);
+        }
+      }
+      const categoriesChanged =
+        nextCategoryIds !== undefined &&
+        (nextCategoryIds.length !== stock.categories.length ||
+          nextCategoryIds.some((id) => !stock.categories.some((category) => category.id === id)));
       const { attributesChanged, photosChanged, pricesChanged } = this.getStockChanges(
         stock,
         update
       );
-      if (!attributesChanged && !photosChanged && !pricesChanged) {
+      if (!attributesChanged && !photosChanged && !pricesChanged && !categoriesChanged) {
         return this.adminStockDataMapper.mapStockModelToAdminStockItem(stock);
       }
       const affected = await trx
@@ -158,8 +189,12 @@ export default class AdminStockService {
         await stock.related('prices').query().delete();
         await stock.related('prices').createMany(prices);
       }
+      if (categoriesChanged && nextCategoryIds !== undefined) {
+        await stock.related('categories').sync(nextCategoryIds);
+      }
       await stock.load('photos', (query) => query.orderBy('id'));
       await stock.load('prices', (query) => query.orderBy('id'));
+      await stock.load('categories', (query) => query.orderBy('id'));
       return this.adminStockDataMapper.mapStockModelToAdminStockItem(stock);
     });
   }
