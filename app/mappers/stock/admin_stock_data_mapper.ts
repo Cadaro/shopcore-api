@@ -1,9 +1,11 @@
 import StockDataMapper from '#mappers/stock/stock_data_mapper';
 import Stock from '#models/stock';
 import { AdminStockItemDataDto, AdminStockItemSummaryDto } from '#types/stock';
+import CategoryDataMapper from '#mappers/category_data_mapper';
 
 export default class AdminStockDataMapper {
   private stockDataMapper = new StockDataMapper();
+  private categoryDataMapper = new CategoryDataMapper();
 
   mapStockModelToAdminStockItemSummary(stocks: Array<Stock>): Array<AdminStockItemSummaryDto> {
     return stocks.map((stock) => ({
@@ -11,6 +13,9 @@ export default class AdminStockDataMapper {
       isVisible: Boolean(stock.isVisible),
       deletedAt: stock.deletedAt,
       version: stock.version,
+      categories: stock.categories.map((category) =>
+        this.categoryDataMapper.mapCategoryModelToDto(category)
+      ),
     }));
   }
 
@@ -20,6 +25,9 @@ export default class AdminStockDataMapper {
       isVisible: Boolean(stock.isVisible),
       deletedAt: stock.deletedAt,
       version: stock.version,
+      categories: stock.categories.map((category) =>
+        this.categoryDataMapper.mapCategoryModelToDto(category)
+      ),
     };
   }
 }

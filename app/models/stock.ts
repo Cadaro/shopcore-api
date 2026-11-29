@@ -1,10 +1,13 @@
 import { DateTime } from 'luxon';
-import { BaseModel, column, hasMany } from '@adonisjs/lucid/orm';
+import { BaseModel, column, hasMany, manyToMany } from '@adonisjs/lucid/orm';
 import StockPhoto from '#models/stock_photo';
-import type { HasMany } from '@adonisjs/lucid/types/relations';
+import type { HasMany, ManyToMany } from '@adonisjs/lucid/types/relations';
 import StockPrice from '#models/stock_price';
+import Category from '#models/category';
 
 export default class Stock extends BaseModel {
+  @manyToMany(() => Category, { pivotTable: 'stock_categories' })
+  declare categories: ManyToMany<typeof Category>;
   @hasMany(() => StockPhoto, { foreignKey: 'stockId', localKey: 'id' })
   declare photos: HasMany<typeof StockPhoto>;
   @hasMany(() => StockPrice, { foreignKey: 'stockId', localKey: 'id' })

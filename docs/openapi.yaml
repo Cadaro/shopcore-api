@@ -43,6 +43,8 @@ tags:
     description: Customer's invoice data management
   - name: stocks
     description: Stock listing and creation
+  - name: categories
+    description: Admin category management
   - name: orders
     description: Orders management for authenticated users
 components:
@@ -429,6 +431,54 @@ components:
           format: double
           description: 'VAT rate as a decimal fraction, for example 0.23 as 23%'
 
+    Category:
+      type: object
+      required: [id, name, parentId]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        parentId:
+          type: [integer, 'null']
+          minimum: 1
+    CategoryDetail:
+      allOf:
+        - $ref: '#/components/schemas/Category'
+        - type: object
+          required: [createdAt, updatedAt]
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+    CategoryCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        parentId:
+          type: [integer, 'null']
+          minimum: 1
+    CategoryUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        parentId:
+          type: [integer, 'null']
+          minimum: 1
+
     StockItemSummaryDto:
       type: object
       properties:
@@ -469,7 +519,12 @@ components:
             - isVisible
             - deletedAt
             - version
+            - categories
           properties:
+            categories:
+              type: array
+              items:
+                $ref: '#/components/schemas/Category'
             version:
               type: integer
               minimum: 1
@@ -569,7 +624,12 @@ components:
             - isVisible
             - deletedAt
             - version
+            - categories
           properties:
+            categories:
+              type: array
+              items:
+                $ref: '#/components/schemas/Category'
             version:
               type: integer
               minimum: 1
@@ -658,6 +718,13 @@ components:
     StockItemUpdateDto:
       type: object
       properties:
+        categoryIds:
+          type: array
+          uniqueItems: true
+          description: Complete set of category IDs. An empty array assigns uncategorized; omission leaves assignments unchanged.
+          items:
+            type: integer
+            minimum: 1
         prices:
           type: array
           minItems: 1
@@ -701,7 +768,7 @@ components:
             name: 'Front view'
           - url: 'https://example.com/photo2.jpg'
             name: 'Back view'
-      description: Partial update. Omitted fields are unchanged; supplied prices and photos replace their entire lists. Null and empty values are invalid. itemId, sku, color and size are ignored.
+      description: Partial update. Omitted fields are unchanged; supplied prices, photos and categoryIds replace their entire lists. Empty categoryIds assigns uncategorized; other empty arrays and null values are invalid. itemId, sku, color and size are ignored.
 
     StockItemDeletedDto:
       type: object
@@ -1308,6 +1375,137 @@ paths:
         default:
           $ref: '#/components/responses/InternalServerError'
 
+  /api/admin/categories:
+    get:
+      tags: [categories]
+      summary: List all categories for administration
+      description: Returns the full hierarchy as a flat, unpaginated list. Requires `products.manage`.
+      x-required-permission: products.manage
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Category list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Category'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags: [categories]
+      summary: Create a category
+      x-required-permission: products.manage
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryCreate'
+      responses:
+        '201':
+          description: Category created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Parent category not found
+        '422':
+          description: Invalid category data
+  /api/admin/categories/{categoryId}:
+    parameters:
+      - name: categoryId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [categories]
+      summary: Get a category
+      x-required-permission: products.manage
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Category found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryDetail'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Category not found
+    patch:
+      tags: [categories]
+      summary: Update a category
+      description: Parents can be changed unless this would create a cycle or move the default category. The default category cannot be renamed.
+      x-required-permission: products.manage
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryUpdate'
+      responses:
+        '200':
+          description: Category updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Category or parent not found
+        '409':
+          description: The requested change creates a cycle, moves or renames the default category
+        '422':
+          description: Invalid category data
+    delete:
+      tags: [categories]
+      summary: Delete a leaf category
+      description: Removes assignments, increments affected stock versions, and assigns uncategorized when no other categories remain. The default category and categories with children cannot be deleted.
+      x-required-permission: products.manage
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Category deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id:
+                    type: integer
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Category not found
+        '409':
+          description: Category is the default or has children
   /api/admin/stocks:
     get:
       tags:
@@ -1370,7 +1568,7 @@ paths:
       tags:
         - stocks
       summary: Create stock
-      description: Create a new stock entry. Requires `products.manage` (staff or admin).
+      description: Create a new stock entry assigned to uncategorized. Requires `products.manage` (staff or admin).
       x-required-permission: products.manage
       security:
         - bearerAuth: []
@@ -1459,7 +1657,7 @@ paths:
       tags:
         - stocks
       summary: Partially update stock
-      description: Requires `products.manage`. Missing fields are unchanged; prices and photos are replaced when supplied. Deleted items cannot be updated. Read the admin stock version and send it as a single strong quoted numeric If-Match tag. Successful order reservations also increment this version and can make a previously read version stale. Empty or identical updates do not increment the version. On a stale version, fetch the latest stock and decide which changes to resubmit; the API does not merge or retry updates.
+      description: Requires `products.manage`. Missing fields are unchanged; prices, photos and categoryIds are replaced when supplied. An empty categoryIds list assigns uncategorized. Deleted items cannot be updated. Read the admin stock version and send it as a single strong quoted numeric If-Match tag. Successful order reservations and category deletion also increment affected stock versions. Empty or identical updates do not increment the version. On a stale version, fetch the latest stock and decide which changes to resubmit; the API does not merge or retry updates.
       x-required-permission: products.manage
       security:
         - bearerAuth: []

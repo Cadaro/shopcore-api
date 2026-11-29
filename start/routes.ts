@@ -15,6 +15,7 @@ import TokenController from '#controllers/token_controller';
 import UsersController from '#controllers/users_controller';
 import StocksController from '#controllers/stocks_controller';
 import AdminStocksController from '#controllers/admin_stocks_controller';
+import AdminCategoriesController from '#controllers/admin_categories_controller';
 import InvoiceCustomersController from '#controllers/invoice_customers_controller';
 import GuestsController from '#controllers/guests_controller';
 import { Permission } from '#types/enum/permission';
@@ -45,6 +46,21 @@ router
         .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
       router
         .delete('admin/stocks/:itemId', [AdminStocksController, 'destroy'])
+        .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
+      router
+        .get('admin/categories', [AdminCategoriesController, 'index'])
+        .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
+      router
+        .get('admin/categories/:categoryId', [AdminCategoriesController, 'show'])
+        .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
+      router
+        .post('admin/categories', [AdminCategoriesController, 'store'])
+        .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
+      router
+        .patch('admin/categories/:categoryId', [AdminCategoriesController, 'update'])
+        .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
+      router
+        .delete('admin/categories/:categoryId', [AdminCategoriesController, 'destroy'])
         .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
       router
         .resource('orders', OrdersController)

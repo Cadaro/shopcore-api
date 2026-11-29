@@ -3,10 +3,12 @@ import { Currency } from '#types/enum/currency_code';
 import { BaseSeeder } from '@adonisjs/lucid/seeders';
 import { randomUUID } from 'crypto';
 import { generateFixedSKU } from '#common/sku_generator';
+import Category from '#models/category';
 
 export default class extends BaseSeeder {
   static environment: string[] = ['test', 'development'];
   async run() {
+    const defaultCategory = await Category.findByOrFail('isDefault', true);
     const first = await Stock.create({
       itemId: randomUUID(),
       sku: 'TEAB0-NCAX-NS',
@@ -15,6 +17,7 @@ export default class extends BaseSeeder {
       isVisible: true,
       availableQty: 99,
     });
+    await first.related('categories').attach([defaultCategory.id]);
     await first.related('prices').createMany([
       { currency: Currency.EUR, price: 9.99, vatAmount: 2.53, vatRate: 0.19 },
       { currency: Currency.PLN, price: 42.99, vatAmount: 2.53, vatRate: 0.19 },
@@ -30,6 +33,7 @@ export default class extends BaseSeeder {
       isVisible: true,
       availableQty: 72,
     });
+    await second.related('categories').attach([defaultCategory.id]);
     await second
       .related('prices')
       .createMany([{ currency: Currency.EUR, price: 7.99, vatAmount: 2.21, vatRate: 0.19 }]);
@@ -46,6 +50,7 @@ export default class extends BaseSeeder {
       isVisible: true,
       availableQty: 72,
     });
+    await third.related('categories').attach([defaultCategory.id]);
     await third
       .related('prices')
       .createMany([{ currency: Currency.CHF, price: 7.99, vatAmount: 2.21, vatRate: 0.19 }]);

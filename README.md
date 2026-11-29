@@ -25,6 +25,12 @@ Anonymous stock requests require a guest session. Create one with `POST /api/v1/
 
 When creating stock, the API generates a 12–17 character uppercase SKU in the format `NNRRR-CCRR-SIZE`: two product characters, three random characters, two color characters, two random characters, and one to six size characters. `NO-SIZE` and an omitted or empty size use `NS`. SKUs are globally unique and stored in a column limited to 20 characters; `itemId` remains unique. Any supplied `sku` is ignored, and updates preserve the existing SKU. The migration replaces legacy SKUs with newly generated values using the `NOCOLOR` mapping (`NC`).
 
+# Product categories
+
+Staff with `products.manage` can manage the category hierarchy via `/api/admin/categories`. The unpaginated admin list includes category IDs, names, and parent IDs. A category with children cannot be deleted; the root `uncategorized` category cannot be moved, renamed, or deleted.
+
+Admin stock responses include assigned categories. `PATCH /api/admin/stocks/{itemId}` replaces them when `categoryIds` is supplied, leaves them unchanged when omitted, and assigns `uncategorized` for an empty list. `uncategorized` can coexist with other categories until explicitly removed. Deleting a category preserves other assignments, adds `uncategorized` only if no assignment remains, and increments the versions of affected stocks. Unchanged PATCH requests do not increment the version.
+
 # Upcoming Features
 
 - 🚚 Multiple courier gateway integrations
