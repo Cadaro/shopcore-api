@@ -1,6 +1,13 @@
 import StockDataMapper from '#mappers/stock/stock_data_mapper';
 import Stock from '#models/stock';
-import { ItemWithQty, StockItemDataDto, StockItemSummaryDto } from '#types/stock';
+import {
+  CanceledOrderStockItem,
+  ItemWithQty,
+  StockItemDataDto,
+  StockItemSummaryDto,
+} from '#types/stock';
+import RecoveredStockUnit from '#models/recovered_stock_unit';
+import { RecoveredStockEventType } from '#types/enum/recovered_stock_event_type';
 import {
   InsufficientStockError,
   NotFoundException,
@@ -82,6 +89,48 @@ export default class StockService {
         });
       if (!updatedRows) {
         throw new InsufficientStockError(`Insufficient stock for item ${item.itemId}`);
+      }
+    }
+  }
+
+  async restoreCanceledOrderStock(
+    items: CanceledOrderStockItem[],
+    trx: TransactionClientContract
+  ): Promise<void> {
+    const sortedItems = [...items].sort((a, b) =>
+      a.itemId < b.itemId ? -1 : a.itemId > b.itemId ? 1 : 0
+    );
+    for (const item of sortedItems) {
+      if (!Number.isSafeInteger(item.qty) || item.qty <= 0) {
+        throw new DomainRuleException(`Invalid quantity for order detail ${item.orderDetailId}`);
+      }
+      const stock = await Stock.query({ client: trx })
+        .where('item_id', item.itemId)
+        .forUpdate()
+        .first();
+      if (!stock) {
+        throw new NotFoundException(`Stock item ${item.itemId} not found`);
+      }
+      if (stock.deletedAt) {
+        await RecoveredStockUnit.create(
+          {
+            stockId: stock.id,
+            orderDetailId: item.orderDetailId,
+            qty: item.qty,
+            eventType: RecoveredStockEventType.ORDER_CANCELED,
+            sourceReference: `order_detail:${item.orderDetailId}`,
+            reconciledQty: 0,
+            createdBy: 'shopcore',
+          },
+          { client: trx }
+        );
+      } else {
+        if (!Number.isSafeInteger(stock.availableQty) || stock.availableQty < 0) {
+          throw new DomainRuleException(`Invalid available quantity for stock item ${item.itemId}`);
+        }
+        stock.availableQty += item.qty;
+        stock.version += 1;
+        await stock.save();
       }
     }
   }

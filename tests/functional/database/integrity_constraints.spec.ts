@@ -53,6 +53,7 @@ test.group('Database integrity constraints', () => {
       db.table('order_histories').insert({
         order_id: randomUUID(),
         status: OrderStatus.NEW,
+        created_by: 'shopcore',
       })
     );
   });

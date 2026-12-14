@@ -62,9 +62,13 @@ test.group('OrderStatusValidatorService', () => {
       );
     });
 
-    // Cannot cancel from other statuses directly
-    try {
+    assert.doesNotThrow(() => {
       OrderStatusValidatorService.validateTransition(OrderStatus.NEW, OrderStatus.CANCELED);
+    });
+
+    // Cannot cancel after fulfillment starts
+    try {
+      OrderStatusValidatorService.validateTransition(OrderStatus.PROCESSING, OrderStatus.CANCELED);
       assert.fail('Should have thrown an error');
     } catch (error) {
       assert.instanceOf(error, OrderStatusValidationError);
@@ -77,10 +81,13 @@ test.group('OrderStatusValidatorService', () => {
       OrderStatusValidatorService.validateTransition(OrderStatus.PROCESSING, OrderStatus.ON_HOLD);
     });
 
-    // Can continue from ON_HOLD to COMPLETED
+    // Resume processing before completing the order
     assert.doesNotThrow(() => {
-      OrderStatusValidatorService.validateTransition(OrderStatus.ON_HOLD, OrderStatus.COMPLETED);
+      OrderStatusValidatorService.validateTransition(OrderStatus.ON_HOLD, OrderStatus.PROCESSING);
     });
+    assert.throws(() =>
+      OrderStatusValidatorService.validateTransition(OrderStatus.ON_HOLD, OrderStatus.COMPLETED)
+    );
   });
 
   test('should validate HOME_DELIVERY specific transitions', ({ assert }) => {
@@ -158,6 +165,13 @@ test.group('OrderStatusValidatorService', () => {
         DeliveryMethod.PICKUP_POINT
       );
     });
+    assert.throws(() =>
+      OrderStatusValidatorService.validateTransition(
+        OrderStatus.ON_THE_WAY,
+        OrderStatus.DELIVERED,
+        DeliveryMethod.PICKUP_POINT
+      )
+    );
 
     // Path 4: Failed pickup point delivery
     const pickupPointPath4: OrderStatus[] = [
@@ -213,6 +227,7 @@ test.group('OrderStatusValidatorService', () => {
       OrderStatus.NEW,
       OrderStatus.PROCESSING,
       OrderStatus.ON_HOLD,
+      OrderStatus.PROCESSING,
       OrderStatus.COMPLETED,
       OrderStatus.SENT,
       OrderStatus.ON_THE_WAY,
@@ -229,6 +244,7 @@ test.group('OrderStatusValidatorService', () => {
       OrderStatus.NEW,
       OrderStatus.PROCESSING,
       OrderStatus.ON_HOLD,
+      OrderStatus.PROCESSING,
       OrderStatus.COMPLETED,
       OrderStatus.SENT,
       OrderStatus.ON_THE_WAY,
@@ -270,7 +286,7 @@ test.group('OrderStatusValidatorService', () => {
 
   test('should get valid next statuses', ({ assert }) => {
     const nextStatuses = OrderStatusValidatorService.getValidNextStatuses(OrderStatus.NEW);
-    assert.deepEqual(nextStatuses, [OrderStatus.PROCESSING]);
+    assert.deepEqual(nextStatuses, [OrderStatus.PROCESSING, OrderStatus.CANCELED]);
 
     const waitingStatuses = OrderStatusValidatorService.getValidNextStatuses(
       OrderStatus.WAITING_FOR_PAYMENT
@@ -298,7 +314,6 @@ test.group('OrderStatusValidatorService', () => {
       DeliveryMethod.PICKUP_POINT
     );
     assert.deepEqual(onTheWayPickupPoint, [
-      OrderStatus.DELIVERED,
       OrderStatus.DELIVERED_PICKUP_POINT,
       OrderStatus.FAILED_DELIVERY,
     ]);
@@ -378,6 +393,7 @@ test.group('OrderStatusValidatorService', () => {
       OrderStatus.NEW,
       OrderStatus.PROCESSING,
       OrderStatus.ON_HOLD,
+      OrderStatus.PROCESSING,
       OrderStatus.COMPLETED,
     ];
     assert.isTrue(

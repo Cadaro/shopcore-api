@@ -1,21 +1,32 @@
 import logger from '@adonisjs/core/services/logger';
 import { OrderStatusBase } from '#types/interfaces/order_status/order_status_base';
-import { OrderStatusCreateDto } from '#types/order_status';
+import { OrderStatusInitiator, OrderStatusCreateDto } from '#types/order_status';
 import { OrderStatus } from '#types/enum/order_status';
 import { OrderStatusValidatorService } from '#services/order_status_validator_service';
 import { NotFoundException } from '#exceptions/domain_exception';
 import OrderStatusHistory from '#models/order_history';
+import OrderService from '#services/order_service';
+import StockService from '#services/stock_service';
+import OrderHistoryService from '#services/order_history_service';
+import OrderStatusAuthorizationService from '#services/order_status_authorization_service';
 import db from '@adonisjs/lucid/services/db';
 import Order from '#models/order';
 import { OrderHistoryDto } from '#types/order_status';
-import { TransactionClientContract } from '@adonisjs/lucid/types/database';
 
 export default class OrderStatusService implements OrderStatusBase {
+  private stockService = new StockService();
+  private orderService = new OrderService();
+  private orderHistoryService = new OrderHistoryService();
+  private authorizationService = new OrderStatusAuthorizationService();
+
   constructor() {
     logger.info('OrderStatusService initialized');
   }
 
-  async updateStatus(orderStatusCreate: OrderStatusCreateDto): Promise<void> {
+  async updateStatus(
+    orderStatusCreate: OrderStatusCreateDto,
+    initiator: OrderStatusInitiator = { type: 'system' }
+  ): Promise<void> {
     const { orderId, status } = orderStatusCreate;
     logger.info(`Start updating order ${orderId} to status ${status}`);
     await db.transaction(async (trx) => {
@@ -27,6 +38,7 @@ export default class OrderStatusService implements OrderStatusBase {
       if (!order) {
         throw new NotFoundException(`Order ${orderId} not found`);
       }
+      await this.authorizationService.authorize(order, status, initiator, trx);
       logger.info(`Current status for order ${orderId} is ${order.status}`);
       logger.info(`Validating status transition for order ${orderId}`);
       OrderStatusValidatorService.validateTransition(
@@ -34,30 +46,15 @@ export default class OrderStatusService implements OrderStatusBase {
         status,
         order.deliveryMethod
       );
+      if (status === OrderStatus.CANCELED) {
+        const items = await this.orderService.fetchItemsForStockRestoration(orderId, trx);
+        await this.stockService.restoreCanceledOrderStock(items, trx);
+      }
       order.status = status;
       await order.save();
       logger.info(`Order ${orderId} successfully updated to status ${status}`);
-      await this.recordStatus(orderStatusCreate, trx);
+      await this.orderHistoryService.recordStatus(orderStatusCreate, trx);
     });
-  }
-
-  async recordStatus(
-    orderStatusCreate: OrderStatusCreateDto,
-    trx: TransactionClientContract
-  ): Promise<void> {
-    logger.info(
-      `Saving order status history for order ${orderStatusCreate.orderId} and status ${orderStatusCreate.status}`
-    );
-    await OrderStatusHistory.create(
-      {
-        orderId: orderStatusCreate.orderId,
-        status: orderStatusCreate.status,
-        statusDatetime: orderStatusCreate.statusDatetime,
-        isVisibleToCustomer: orderStatusCreate.isVisibleToCustomer,
-      },
-      { client: trx }
-    );
-    logger.info(`Order status history for order ${orderStatusCreate.orderId} saved successfully`);
   }
 
   async fetchUserOrderStatusHistory(

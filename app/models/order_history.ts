@@ -3,6 +3,7 @@ import { BaseModel, belongsTo, column } from '@adonisjs/lucid/orm';
 import type { BelongsTo } from '@adonisjs/lucid/types/relations';
 import { type OrderStatus } from '#types/enum/order_status';
 import Order from '#models/order';
+import type { OrderHistorySource } from '#types/order_status';
 
 export default class OrderHistory extends BaseModel {
   @belongsTo(() => Order)
@@ -19,6 +20,15 @@ export default class OrderHistory extends BaseModel {
 
   @column()
   declare isVisibleToCustomer: boolean;
+
+  @column()
+  declare source: OrderHistorySource;
+
+  @column()
+  declare createdBy: string;
+
+  @column()
+  declare updatedBy: string | null;
 
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime;

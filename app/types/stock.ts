@@ -90,3 +90,7 @@ export type ItemWithQty = {
   itemId: string;
   qty: number;
 };
+
+export type CanceledOrderStockItem = ItemWithQty & {
+  orderDetailId: number;
+};

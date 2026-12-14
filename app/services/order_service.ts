@@ -16,18 +16,36 @@ import {
   NotFoundException,
 } from '#exceptions/domain_exception';
 import StockService from '#services/stock_service';
-import OrderStatusService from '#services/order_status_service';
+import OrderHistoryService from '#services/order_history_service';
 import { DateTime } from 'luxon';
 import { PaginationQuery } from '#types/pagination';
 import PaginationDataMapper from '#mappers/pagination_data_mapper';
 import paginationConfig from '#config/pagination';
 import { orderSortColumns } from '#common/pagination';
+import OrderDetail from '#models/order_detail';
+import type { CanceledOrderStockItem } from '#types/stock';
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database';
 
 export default class OrderService implements OrderServiceBase {
   private orderDataMapper = new OrderDataMapper();
   private paginationDataMapper = new PaginationDataMapper();
   private stockService = new StockService();
-  private orderStatusService = new OrderStatusService();
+  private orderHistoryService = new OrderHistoryService();
+
+  async fetchItemsForStockRestoration(
+    orderId: string,
+    trx: TransactionClientContract
+  ): Promise<CanceledOrderStockItem[]> {
+    const details = await OrderDetail.query({ client: trx }).where('order_id', orderId);
+    if (details.length === 0) {
+      throw new DomainRuleException(`Order ${orderId} has no order details`);
+    }
+    return details.map((detail) => ({
+      orderDetailId: detail.id,
+      itemId: detail.itemId,
+      qty: detail.qty,
+    }));
+  }
 
   async fetchUserOrderList(userId: string): Promise<Array<OrderSummaryDto>> {
     const userOrderList = await Order.findManyBy({ userId });
@@ -106,7 +124,7 @@ export default class OrderService implements OrderServiceBase {
         );
       }
       logger.info(`Successfully created order ${savedOrderHead.orderId}`);
-      await this.orderStatusService.recordStatus(
+      await this.orderHistoryService.recordInitialStatus(
         {
           orderId: savedOrderHead.orderId,
           status: mappedOrder.orderHead.status,
