@@ -28,9 +28,9 @@ export class OrderStatusValidatorService {
    */
   private static readonly VALID_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
     [OrderStatus.WAITING_FOR_PAYMENT]: [OrderStatus.NEW, OrderStatus.CANCELED],
-    [OrderStatus.NEW]: [OrderStatus.PROCESSING],
+    [OrderStatus.NEW]: [OrderStatus.PROCESSING, OrderStatus.CANCELED],
     [OrderStatus.PROCESSING]: [OrderStatus.COMPLETED, OrderStatus.ON_HOLD],
-    [OrderStatus.ON_HOLD]: [OrderStatus.COMPLETED],
+    [OrderStatus.ON_HOLD]: [OrderStatus.PROCESSING],
     [OrderStatus.COMPLETED]: [OrderStatus.SENT],
     [OrderStatus.SENT]: [OrderStatus.ON_THE_WAY],
     [OrderStatus.ON_THE_WAY]: [
@@ -78,6 +78,7 @@ export class OrderStatusValidatorService {
         OrderStatus.NEW,
         OrderStatus.PROCESSING,
         OrderStatus.ON_HOLD,
+        OrderStatus.PROCESSING,
         OrderStatus.COMPLETED,
         OrderStatus.SENT,
         OrderStatus.ON_THE_WAY,
@@ -113,6 +114,7 @@ export class OrderStatusValidatorService {
         OrderStatus.NEW,
         OrderStatus.PROCESSING,
         OrderStatus.ON_HOLD,
+        OrderStatus.PROCESSING,
         OrderStatus.COMPLETED,
         OrderStatus.SENT,
         OrderStatus.ON_THE_WAY,
@@ -168,14 +170,13 @@ export class OrderStatusValidatorService {
       );
     }
 
-    // Special case: For HOME_DELIVERY, transition from ON_THE_WAY should not go to DELIVERED_PICKUP_POINT
     if (
       currentStatus === OrderStatus.ON_THE_WAY &&
-      targetStatus === OrderStatus.DELIVERED_PICKUP_POINT &&
-      deliveryMethod === 'HOME_DELIVERY'
+      targetStatus === OrderStatus.DELIVERED &&
+      deliveryMethod === DeliveryMethod.PICKUP_POINT
     ) {
       throw new OrderStatusValidationError(
-        `Invalid transition from 'ON_THE_WAY' to 'DELIVERED_PICKUP_POINT' for HOME_DELIVERY method. Use 'DELIVERED' or 'FAILED_DELIVERY' instead`,
+        `Pickup-point orders must reach 'DELIVERED_PICKUP_POINT' before 'DELIVERED'`,
         currentStatus,
         targetStatus,
         deliveryMethod
@@ -199,7 +200,8 @@ export class OrderStatusValidatorService {
       this.validateTransition(currentStatus, targetStatus, deliveryMethod);
       return true;
     } catch (error) {
-      return false;
+      if (error instanceof OrderStatusValidationError) return false;
+      throw error;
     }
   }
 
@@ -224,8 +226,9 @@ export class OrderStatusValidatorService {
       try {
         this.validateDeliveryMethodSpecificTransition(currentStatus, status, deliveryMethod);
         return true;
-      } catch {
-        return false;
+      } catch (error) {
+        if (error instanceof OrderStatusValidationError) return false;
+        throw error;
       }
     });
   }
@@ -279,39 +282,18 @@ export class OrderStatusValidatorService {
     deliveryMethod: DeliveryMethod
   ): boolean {
     try {
-      this.validateStatusHistory(statusPath, deliveryMethod);
-
-      // Additional check: ensure the path matches one of the expected patterns
-      const validPaths = this.DELIVERY_METHOD_PATHS[deliveryMethod];
-
-      // Check if it matches any of the valid path patterns
-      for (const pathType of Object.values(validPaths)) {
-        // Check if the provided path is a subset/prefix of a valid path
-        if (this.isPathSubsetOf(statusPath, pathType as OrderStatus[])) {
-          return true;
-        }
-      }
-
-      return false;
-    } catch {
-      return false;
-    }
-  }
-
-  /**
-   * Helper method to check if one path is a subset of another
-   */
-  private static isPathSubsetOf(subPath: OrderStatus[], fullPath: OrderStatus[]): boolean {
-    if (subPath.length > fullPath.length) {
-      return false;
-    }
-
-    for (let i = 0; i < subPath.length; i++) {
-      if (subPath[i] !== fullPath[i]) {
+      if (
+        statusPath.length > 0 &&
+        statusPath[0] !== OrderStatus.NEW &&
+        statusPath[0] !== OrderStatus.WAITING_FOR_PAYMENT
+      ) {
         return false;
       }
+      this.validateStatusHistory(statusPath, deliveryMethod);
+      return true;
+    } catch (error) {
+      if (error instanceof OrderStatusValidationError) return false;
+      throw error;
     }
-
-    return true;
   }
 }

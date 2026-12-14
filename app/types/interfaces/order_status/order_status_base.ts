@@ -1,11 +1,9 @@
-import { OrderHistoryDto, OrderStatusCreateDto } from '#types/order_status';
-import { TransactionClientContract } from '@adonisjs/lucid/types/database';
+import { OrderHistoryDto, OrderStatusInitiator, OrderStatusCreateDto } from '#types/order_status';
 
 export interface OrderStatusBase {
-  updateStatus(orderStatusCreate: OrderStatusCreateDto): Promise<void>;
-  recordStatus(
+  updateStatus(
     orderStatusCreate: OrderStatusCreateDto,
-    trx: TransactionClientContract
+    initiator?: OrderStatusInitiator
   ): Promise<void>;
   fetchUserOrderStatusHistory(orderId: string, userId: string): Promise<Array<OrderHistoryDto>>;
 }

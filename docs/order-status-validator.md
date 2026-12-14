@@ -8,7 +8,9 @@ The `OrderStatusValidatorService` ensures that order status changes follow the d
 
 ## Legal Status Transition Paths
 
-All transitions start with `WAITING_FOR_PAYMENT` status:
+New orders currently start at `NEW`. The validator also supports
+`WAITING_FOR_PAYMENT` for the future prepaid-payment workflow; the paths below
+show that optional starting state.
 
 ### 1. Standard Home Delivery
 
@@ -39,13 +41,14 @@ WAITING_FOR_PAYMENT → NEW → PROCESSING → COMPLETED → SENT → ON_THE_WAY
 Any of the above paths can include an `ON_HOLD` status between `PROCESSING` and `COMPLETED`:
 
 ```
-... → PROCESSING → ON_HOLD → COMPLETED → ...
+... → PROCESSING → ON_HOLD → PROCESSING → COMPLETED → ...
 ```
 
 ### 6. Payment Cancellation
 
 ```
 WAITING_FOR_PAYMENT → CANCELED
+NEW → CANCELED
 ```
 
 ## Usage
@@ -157,81 +160,44 @@ class OrderStatusValidationError extends Error {
 
 ## Business Rules
 
-1. **Only from WAITING_FOR_PAYMENT**: Orders can only be canceled from `WAITING_FOR_PAYMENT` status
-2. **Delivery Method Restrictions**: `DELIVERED_PICKUP_POINT` is only valid for `PICKUP_POINT` delivery method
+1. **Cancellation**: Customers can cancel their own orders in `WAITING_FOR_PAYMENT`; staff and admins can also cancel in `NEW`. The system can cancel unpaid orders in `WAITING_FOR_PAYMENT`.
+2. **Delivery Method Restrictions**: `DELIVERED_PICKUP_POINT` is only valid for pickup-point delivery, and must precede `DELIVERED` for that delivery method.
 3. **Sequential Flow**: Most status changes must follow the sequential order (no skipping steps)
-4. **Hold State**: `ON_HOLD` can only be reached from `PROCESSING` and can only transition to `COMPLETED`
+4. **Hold State**: `ON_HOLD` can only be reached from `PROCESSING` and resumes to `PROCESSING`.
 5. **Final States**: `DELIVERED`, `CANCELED`, `RETURN_TO_SENDER`, `RETURNED` are final states
 
 ## Integration Examples
 
-### In a Controller
+Use `OrderStatusService.updateStatus` for changes, rather than saving an order
+directly. Calls without an initiator are treated as trusted system operations.
+An endpoint must pass its authenticated user's ID as the initiator, never an ID
+or system flag from the request body. The service reloads the user's current
+role and checks ownership where applicable.
 
 ```typescript
-export default class OrdersController {
-  async updateStatus({ params, request, response }: HttpContext) {
-    const { orderId } = params;
-    const { newStatus, deliveryMethod } = request.only(['newStatus', 'deliveryMethod']);
-
-    const order = await Order.findOrFail(orderId);
-
-    try {
-      // Validate the transition
-      OrderStatusValidatorService.validateTransition(order.status, newStatus, deliveryMethod);
-
-      // Update the order
-      order.status = newStatus;
-      await order.save();
-
-      return response.ok({ message: 'Status updated successfully', order });
-    } catch (error) {
-      if (error instanceof OrderStatusValidationError) {
-        return response.badRequest({
-          error: 'Invalid status transition',
-          details: error.message,
-        });
-      }
-      throw error;
-    }
-  }
-}
+await statusService.updateStatus(
+  {
+    orderId,
+    status: OrderStatus.PROCESSING,
+    statusDatetime: DateTime.utc(),
+    isVisibleToCustomer: true,
+  },
+  { type: 'user', userId: authenticatedUser.uuid }
+);
 ```
 
-### In a Service
-
-```typescript
-export default class OrderService {
-  async processOrder(orderId: string) {
-    const order = await Order.findOrFail(orderId);
-
-    // Get valid next statuses
-    const validNextStatuses = OrderStatusValidatorService.getValidNextStatuses(
-      order.status,
-      order.deliveryMethod
-    );
-
-    if (validNextStatuses.includes('PROCESSING')) {
-      await this.transitionToProcessing(order);
-    }
-  }
-
-  private async transitionToProcessing(order: Order) {
-    // Validate before transition
-    OrderStatusValidatorService.validateTransition(
-      order.status,
-      'PROCESSING',
-      order.deliveryMethod
-    );
-
-    order.status = 'PROCESSING';
-    await order.save();
-  }
-}
-```
+The service writes the status and history atomically; cancellation also restores
+or records stock in that transaction. History uses `shopcore` for both `source`
+and `createdBy`, regardless of who initiated the change. Recovered-stock records
+also use `shopcore` for `createdBy`. Historical entries with unknown authors use
+the same fallback; it does not establish who actually made the change.
+New history entries have no `updatedBy`. Generic user attribution and a
+status-update endpoint are outside this issue's scope.
 
 ## Testing
 
-Comprehensive tests are available in `tests/functional/order_status_validator.spec.ts` covering all transition scenarios and edge cases.
+Tests are available in `tests/functional/orders/order_status_validator.spec.ts`
+and `tests/functional/orders/order_status_workflow.spec.ts`.
 
 To run the tests:
 

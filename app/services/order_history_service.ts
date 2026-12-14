@@ -1,0 +1,40 @@
+import logger from '@adonisjs/core/services/logger';
+import { DomainRuleException } from '#exceptions/domain_exception';
+import OrderHistory from '#models/order_history';
+import { OrderStatus } from '#types/enum/order_status';
+import type { OrderStatusCreateDto } from '#types/order_status';
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database';
+
+export default class OrderHistoryService {
+  async recordInitialStatus(
+    orderStatusCreate: OrderStatusCreateDto,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    if (orderStatusCreate.status !== OrderStatus.NEW) {
+      throw new DomainRuleException('Initial order status must be NEW');
+    }
+    await this.recordStatus(orderStatusCreate, trx);
+  }
+
+  async recordStatus(
+    orderStatusCreate: OrderStatusCreateDto,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    logger.info(
+      `Saving order status history for order ${orderStatusCreate.orderId} and status ${orderStatusCreate.status}`
+    );
+    await OrderHistory.create(
+      {
+        orderId: orderStatusCreate.orderId,
+        status: orderStatusCreate.status,
+        statusDatetime: orderStatusCreate.statusDatetime,
+        isVisibleToCustomer: orderStatusCreate.isVisibleToCustomer,
+        source: 'shopcore',
+        createdBy: 'shopcore',
+        updatedBy: null,
+      },
+      { client: trx }
+    );
+    logger.info(`Order status history for order ${orderStatusCreate.orderId} saved successfully`);
+  }
+}

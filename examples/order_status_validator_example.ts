@@ -106,6 +106,7 @@ export class OrderStatusExample {
       OrderStatus.NEW,
       OrderStatus.PROCESSING,
       OrderStatus.ON_HOLD,
+      OrderStatus.PROCESSING,
       OrderStatus.COMPLETED,
       OrderStatus.SENT,
       OrderStatus.ON_THE_WAY,

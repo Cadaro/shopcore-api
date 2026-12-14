@@ -12,7 +12,7 @@ test.group('Order status validator service', () => {
       OrderStatusValidatorService.validateTransition(OrderStatus.NEW, OrderStatus.PROCESSING)
     );
     assert.isTrue(
-      OrderStatusValidatorService.isValidTransition(OrderStatus.ON_HOLD, OrderStatus.COMPLETED)
+      OrderStatusValidatorService.isValidTransition(OrderStatus.ON_HOLD, OrderStatus.PROCESSING)
     );
     assert.isFalse(
       OrderStatusValidatorService.isValidTransition(OrderStatus.DELIVERED, OrderStatus.NEW)
@@ -45,7 +45,7 @@ test.group('Order status validator service', () => {
         OrderStatus.ON_THE_WAY,
         DeliveryMethod.PICKUP_POINT
       ),
-      [OrderStatus.DELIVERED, OrderStatus.DELIVERED_PICKUP_POINT, OrderStatus.FAILED_DELIVERY]
+      [OrderStatus.DELIVERED_PICKUP_POINT, OrderStatus.FAILED_DELIVERY]
     );
   });
 
@@ -73,6 +73,31 @@ test.group('Order status validator service', () => {
     assert.isTrue(
       OrderStatusValidatorService.isValidCompletePath(
         [OrderStatus.WAITING_FOR_PAYMENT, OrderStatus.NEW, OrderStatus.PROCESSING],
+        DeliveryMethod.HOME_DELIVERY
+      )
+    );
+    assert.isTrue(
+      OrderStatusValidatorService.isValidCompletePath(
+        [OrderStatus.NEW, OrderStatus.CANCELED],
+        DeliveryMethod.HOME_DELIVERY
+      )
+    );
+    assert.isTrue(
+      OrderStatusValidatorService.isValidCompletePath(
+        [
+          OrderStatus.NEW,
+          OrderStatus.PROCESSING,
+          OrderStatus.ON_HOLD,
+          OrderStatus.PROCESSING,
+          OrderStatus.ON_HOLD,
+          OrderStatus.PROCESSING,
+        ],
+        DeliveryMethod.PICKUP_POINT
+      )
+    );
+    assert.isFalse(
+      OrderStatusValidatorService.isValidCompletePath(
+        [OrderStatus.PROCESSING, OrderStatus.COMPLETED],
         DeliveryMethod.HOME_DELIVERY
       )
     );

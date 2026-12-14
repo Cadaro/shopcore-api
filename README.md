@@ -31,6 +31,14 @@ Staff with `products.manage` can manage the category hierarchy via `/api/admin/c
 
 Admin stock responses include assigned categories. `PATCH /api/admin/stocks/{itemId}` replaces them when `categoryIds` is supplied, leaves them unchanged when omitted, and assigns `uncategorized` for an empty list. `uncategorized` can coexist with other categories until explicitly removed. Deleting a category preserves other assignments, adds `uncategorized` only if no assignment remains, and increments the versions of affected stocks. Unchanged PATCH requests do not increment the version.
 
+Order cancellation restores reserved quantities to non-deleted stock, including
+hidden items without changing their visibility. For soft-deleted items, the
+quantity is recorded in `recovered_stock_units` against the original stock and
+order line instead of becoming sellable. Reconciliation and return restocking
+are separate follow-up workflows; recovered units are not automatically linked
+to a replacement SKU. Cancellation, stock changes, and status history commit
+atomically. See [the order status workflow](docs/order-status-validator.md).
+
 # Upcoming Features
 
 - 🚚 Multiple courier gateway integrations
