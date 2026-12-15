@@ -1,7 +1,7 @@
 ---
 name: Task issue
 about: Create a task issue using the standard repository structure
-title: "[P1][TASK] "
+title: '[P1][TASK] '
 ---
 
 # [P1][TASK] <short task title>
