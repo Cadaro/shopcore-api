@@ -15,6 +15,7 @@ import logger from '@adonisjs/core/services/logger';
 import { Address } from '#types/address';
 import { DomainRuleException } from '#exceptions/domain_exception';
 import { sumLineAmounts } from '#common/money';
+import { PaymentMethod } from '#types/enum/payment_method';
 
 export default class OrderDataMapper {
   mapOrderModelToOrderDataType(orderModel: Order): OrderDataDto {
@@ -154,7 +155,10 @@ export default class OrderDataMapper {
       companyName: orderCreate.companyName,
       email: orderCreate.email,
       phoneNumber: orderCreate.phoneNumber,
-      status: OrderStatus.NEW,
+      status:
+        orderCreate.paymentMethod === PaymentMethod.CASH_ON_DELIVERY
+          ? OrderStatus.NEW
+          : OrderStatus.WAITING_FOR_PAYMENT,
       courier: orderCreate.delivery.courier,
       deliveryMethod: orderCreate.delivery.method,
       pickupPointId: orderCreate.delivery.pickupPointId,

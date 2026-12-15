@@ -138,7 +138,14 @@ test.group('Order mappers', () => {
 
     const mapped = mapper.mapOrderCreateRequestTypeToOrderWithDetailsModel(request);
     assert.match(mapped.orderHead.orderId, /^[0-9a-f-]{36}$/);
-    assert.equal(mapped.orderHead.status, OrderStatus.NEW);
+    assert.equal(mapped.orderHead.status, OrderStatus.WAITING_FOR_PAYMENT);
+    assert.equal(
+      mapper.mapOrderCreateRequestTypeToOrderWithDetailsModel({
+        ...request,
+        paymentMethod: PaymentMethod.CASH_ON_DELIVERY,
+      }).orderHead.status,
+      OrderStatus.NEW
+    );
     assert.equal(mapped.orderHead.deliveryMethod, DeliveryMethod.HOME_DELIVERY);
     assert.deepEqual(mapped.details, request.items);
     assert.deepEqual(

@@ -9,6 +9,7 @@ import { OrderStatus } from '#types/enum/order_status';
 import { PaymentMethod } from '#types/enum/payment_method';
 import OrderDeliveryAddress from '#models/order_delivery_address';
 import { moneyColumn } from '#models/types/money';
+import Payment from '#models/payment';
 
 export default class Order extends BaseModel {
   @hasMany(() => OrderDetail, { foreignKey: 'orderId', localKey: 'orderId' })
@@ -19,6 +20,9 @@ export default class Order extends BaseModel {
 
   @hasMany(() => OrderHistory, { foreignKey: 'orderId', localKey: 'orderId' })
   declare history: HasMany<typeof OrderHistory>;
+
+  @hasMany(() => Payment, { foreignKey: 'orderId', localKey: 'orderId' })
+  declare payments: HasMany<typeof Payment>;
 
   @column({ isPrimary: true, serializeAs: null })
   declare id: number;

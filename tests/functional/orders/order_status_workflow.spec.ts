@@ -15,6 +15,7 @@ import { orderCreatePickupPointCOD } from '#tests/data/orders/order_create_picku
 import { generateRoleUser } from '#tests/data/users/role_user';
 import { CreateUser } from '#tests/data/users/user';
 import { OrderStatus } from '#types/enum/order_status';
+import { PaymentMethod } from '#types/enum/payment_method';
 import { Role } from '#types/enum/role';
 
 test.group('Order status workflow', () => {
@@ -38,11 +39,16 @@ test.group('Order status workflow', () => {
     statusDatetime: DateTime.utc(),
     isVisibleToCustomer: true,
   });
-  const createOrder = async (userId: string, itemIds: string[]) => {
+  const createOrder = async (
+    userId: string,
+    itemIds: string[],
+    paymentMethod = PaymentMethod.BANK_TRANSFER
+  ) => {
     for (const id of itemIds) await createStock(id);
     return orders.createOrder(
       {
         ...orderCreateWithAvailableStock,
+        paymentMethod,
         items: itemIds.map((itemId) => ({
           ...orderCreateWithAvailableStock.items[0],
           itemId,
@@ -96,7 +102,7 @@ test.group('Order status workflow', () => {
     const history = await OrderHistory.query().where('order_id', orderId).orderBy('id');
     assert.deepEqual(
       history.map((entry) => entry.status),
-      [OrderStatus.NEW, OrderStatus.CANCELED]
+      [OrderStatus.WAITING_FOR_PAYMENT, OrderStatus.CANCELED]
     );
     assert.equal(history[1].source, 'shopcore');
     assert.equal(history[1].createdBy, 'shopcore');
@@ -122,7 +128,10 @@ test.group('Order status workflow', () => {
       })
     );
     assert.equal((await Stock.findByOrFail('itemId', ids[0])).availableQty, 2);
-    assert.equal((await Order.findByOrFail('orderId', orderId)).status, OrderStatus.NEW);
+    assert.equal(
+      (await Order.findByOrFail('orderId', orderId)).status,
+      OrderStatus.WAITING_FOR_PAYMENT
+    );
     assert.lengthOf(await OrderHistory.query().where('order_id', orderId), 1);
     const details = await OrderDetail.query().where('order_id', orderId);
     assert.lengthOf(
@@ -236,7 +245,10 @@ test.group('Order status workflow', () => {
         }),
       /has no order details/
     );
-    assert.equal((await Order.findByOrFail('orderId', orderId)).status, OrderStatus.NEW);
+    assert.equal(
+      (await Order.findByOrFail('orderId', orderId)).status,
+      OrderStatus.WAITING_FOR_PAYMENT
+    );
     assert.lengthOf(await OrderHistory.query().where('order_id', orderId), 1);
   });
 
@@ -255,7 +267,10 @@ test.group('Order status workflow', () => {
         { type: 'user', userId: staff.uuid }
       )
     );
-    assert.equal((await Order.findByOrFail('orderId', orderId)).status, OrderStatus.NEW);
+    assert.equal(
+      (await Order.findByOrFail('orderId', orderId)).status,
+      OrderStatus.WAITING_FOR_PAYMENT
+    );
     assert.equal((await Stock.findByOrFail('itemId', ids[0])).availableQty, 2);
     assert.lengthOf(await OrderHistory.query().where('order_id', orderId), 1);
     const deletedDetail = await OrderDetail.query()
@@ -269,7 +284,11 @@ test.group('Order status workflow', () => {
     const owner = await createUser(Role.CUSTOMER);
     const other = await createUser(Role.CUSTOMER);
     const staff = await createUser(Role.STAFF);
-    const { orderId } = await createOrder(owner.uuid, [randomUUID()]);
+    const { orderId } = await createOrder(
+      owner.uuid,
+      [randomUUID()],
+      PaymentMethod.CASH_ON_DELIVERY
+    );
     const change = (status: OrderStatus, userId: string) =>
       statuses.updateStatus(request(orderId, status), { type: 'user', userId });
     await assert.rejects(() => change(OrderStatus.CANCELED, owner.uuid), /not authorized/);
@@ -325,7 +344,9 @@ test.group('Order status workflow', () => {
     assert.isNull(history.updatedBy);
   });
 
-  test('starts prepaid and COD orders at NEW with system history', async ({ assert }) => {
+  test('starts prepaid orders waiting and COD orders at NEW with system history', async ({
+    assert,
+  }) => {
     const owner = await createUser(Role.CUSTOMER);
     const itemId = randomUUID();
     await createStock(itemId);
@@ -337,7 +358,12 @@ test.group('Order status workflow', () => {
         },
         owner.uuid
       );
-      assert.equal((await Order.findByOrFail('orderId', orderId)).status, OrderStatus.NEW);
+      assert.equal(
+        (await Order.findByOrFail('orderId', orderId)).status,
+        fixture.paymentMethod === PaymentMethod.CASH_ON_DELIVERY
+          ? OrderStatus.NEW
+          : OrderStatus.WAITING_FOR_PAYMENT
+      );
       const history = await OrderHistory.findByOrFail('orderId', orderId);
       assert.equal(history.source, 'shopcore');
       assert.equal(history.createdBy, 'shopcore');

@@ -18,12 +18,14 @@ import AdminStocksController from '#controllers/admin_stocks_controller';
 import AdminCategoriesController from '#controllers/admin_categories_controller';
 import InvoiceCustomersController from '#controllers/invoice_customers_controller';
 import GuestsController from '#controllers/guests_controller';
+import PaymentsController from '#controllers/payments_controller';
 import { Permission } from '#types/enum/permission';
 import { guestSessionCreationThrottle, loginThrottle, registrationThrottle } from '#start/limiter';
 
 router
   .group(() => {
     router.post('v1/guests', [GuestsController, 'store']).use(guestSessionCreationThrottle);
+    router.post('payments/:provider/webhook', [PaymentsController, 'webhook']);
     router.group(() => {
       router
         .resource('stocks', StocksController)
@@ -77,6 +79,10 @@ router
         .get('orders/:orderId/status-history', [OrderStatusController, 'history'])
         .use(middleware.permission({ permission: Permission.ORDERS_VIEW }))
         .use(middleware.businessRateLimit({ group: 'read' }));
+      router
+        .post('orders/:orderId/payments', [PaymentsController, 'store'])
+        .use(middleware.permission({ permission: Permission.ORDERS_CREATE }))
+        .use(middleware.businessRateLimit({ group: 'write' }));
       router
         .resource('customers/invoice-data', InvoiceCustomersController)
         .apiOnly()

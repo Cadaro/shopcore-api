@@ -54,4 +54,6 @@ export default await Env.create(new URL('../', import.meta.url), {
   GUEST_SESSION_CREATE_WINDOW_SECONDS: Env.schema.number.optional(),
   AUTH_LOGIN_ACCOUNT_LIMIT: Env.schema.number.optional(),
   AUTH_LOGIN_ACCOUNT_WINDOW_SECONDS: Env.schema.number.optional(),
+  PAYMENT_PROVIDERS: Env.schema.string(),
+  PAYMENT_EMULATED_WEBHOOK_SECRET: Env.schema.string(),
 });
