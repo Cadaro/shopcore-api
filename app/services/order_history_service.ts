@@ -10,8 +10,11 @@ export default class OrderHistoryService {
     orderStatusCreate: OrderStatusCreateDto,
     trx: TransactionClientContract
   ): Promise<void> {
-    if (orderStatusCreate.status !== OrderStatus.NEW) {
-      throw new DomainRuleException('Initial order status must be NEW');
+    if (
+      orderStatusCreate.status !== OrderStatus.NEW &&
+      orderStatusCreate.status !== OrderStatus.WAITING_FOR_PAYMENT
+    ) {
+      throw new DomainRuleException('Initial order status must be NEW or WAITING_FOR_PAYMENT');
     }
     await this.recordStatus(orderStatusCreate, trx);
   }

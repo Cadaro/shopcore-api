@@ -39,10 +39,33 @@ are separate follow-up workflows; recovered units are not automatically linked
 to a replacement SKU. Cancellation, stock changes, and status history commit
 atomically. See [the order status workflow](docs/order-status-validator.md).
 
+# Payments
+
+Prepaid `BANK_TRANSFER` orders begin in `WAITING_FOR_PAYMENT`; cash-on-delivery
+orders begin in `NEW`. A successful prepaid payment advances its order from
+`WAITING_FOR_PAYMENT` to `NEW`; `NEW` by itself is not evidence that an order
+was paid. Start a payment with `POST /api/orders/{orderId}/payments`, an
+`Idempotency-Key` header, a configured provider name, and the emulator token
+`success` or `decline`. The `provider` request value must be in the active
+`PAYMENT_PROVIDERS` configuration.
+Replaying the same key returns the existing payment. A different key can retry
+only after a declined or failed attempt. Successful and in-progress attempts
+block further attempts.
+
+The `PaymentProvider` abstraction and IoC registration isolate the application
+from gateway-specific SDKs. The configured development/test provider is
+`emulated`; no real gateway is included. Webhooks are accepted at
+`POST /api/payments/{provider}/webhook`, where the path selects the provider
+adapter and its configured signing secret. Signatures use HMAC-SHA256 over the
+exact request body, and events are deduplicated per provider. Configure the
+comma-separated active provider names in `PAYMENT_PROVIDERS`, along with each
+provider's private webhook secret. Payment amounts are stored as integer minor
+currency units and include item totals and delivery.
+
 # Upcoming Features
 
 - 🚚 Multiple courier gateway integrations
-- 💳 Multiple payment gateway integrations
+- 💳 Real payment gateway adapters
 - 📦 Multi-step order processing
 - 📨 Order notifications
 - 📦 Product variants and attributes
