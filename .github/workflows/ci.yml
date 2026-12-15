@@ -43,6 +43,8 @@ jobs:
       REDIS_KEY_PREFIX: 'shopcore-test:'
       LIMITER_KEY_PREFIX: 'rate_limit:'
       LIMITER_WINDOW_SECONDS: 60
+      PAYMENT_PROVIDERS: emulated
+      PAYMENT_EMULATED_WEBHOOK_SECRET: ci-test-webhook-secret
 
     services:
       redis:
