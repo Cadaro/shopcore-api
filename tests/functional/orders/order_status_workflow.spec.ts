@@ -105,7 +105,7 @@ test.group('Order status workflow', () => {
       [OrderStatus.WAITING_FOR_PAYMENT, OrderStatus.CANCELED]
     );
     assert.equal(history[1].source, 'shopcore');
-    assert.equal(history[1].createdBy, 'shopcore');
+    assert.equal(history[1].createdBy, staff.uuid);
     assert.isNull(history[1].updatedBy);
   });
 
@@ -183,7 +183,7 @@ test.group('Order status workflow', () => {
       .orderBy('id', 'desc')
       .firstOrFail();
     assert.equal(history.source, 'shopcore');
-    assert.equal(history.createdBy, 'shopcore');
+    assert.equal(history.createdBy, admin.uuid);
     const stock = await Stock.findByOrFail('itemId', itemId);
     const detail = await OrderDetail.query().where('order_id', orderId).firstOrFail();
     const recovered = await RecoveredStockUnit.query().where('order_detail_id', detail.id);
@@ -340,7 +340,7 @@ test.group('Order status workflow', () => {
       .orderBy('id', 'desc')
       .firstOrFail();
     assert.equal(history.source, 'shopcore');
-    assert.equal(history.createdBy, 'shopcore');
+    assert.equal(history.createdBy, owner.uuid);
     assert.isNull(history.updatedBy);
   });
 
