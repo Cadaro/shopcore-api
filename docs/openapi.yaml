@@ -1551,6 +1551,56 @@ paths:
           description: Category not found
         '409':
           description: Category is the default or has children
+  /api/admin/orders/{orderId}/cancel:
+    post:
+      tags:
+        - orders
+      summary: Cancel an order
+      description: >-
+        Cancel an order in WAITING_FOR_PAYMENT or NEW. The cancellation is recorded
+        atomically with order history and stock restoration, and attributes the change
+        to the authenticated staff/admin user. Requires `orders.manage`. This endpoint
+        does not process or confirm payment refunds.
+      x-required-permission: orders.manage
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Order canceled; no refund is processed or confirmed by this endpoint
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedException'
+        '403':
+          description: Forbidden, or the order is not cancellable by this actor in its current state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenException'
+        '404':
+          description: Order or required stock item not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFoundException'
+        '422':
+          description: Domain rule violation, such as invalid stock restoration data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomainRuleException'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/InternalServerError'
   /api/admin/stocks:
     get:
       tags:

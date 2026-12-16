@@ -2,7 +2,7 @@ import logger from '@adonisjs/core/services/logger';
 import { DomainRuleException } from '#exceptions/domain_exception';
 import OrderHistory from '#models/order_history';
 import { OrderStatus } from '#types/enum/order_status';
-import type { OrderStatusCreateDto } from '#types/order_status';
+import type { OrderStatusCreateDto, OrderStatusInitiator } from '#types/order_status';
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database';
 
 export default class OrderHistoryService {
@@ -21,8 +21,10 @@ export default class OrderHistoryService {
 
   async recordStatus(
     orderStatusCreate: OrderStatusCreateDto,
-    trx: TransactionClientContract
+    trx: TransactionClientContract,
+    initiator: OrderStatusInitiator = { type: 'system' }
   ): Promise<void> {
+    const createdBy = initiator.type === 'user' ? initiator.userId : 'shopcore';
     logger.info(
       `Saving order status history for order ${orderStatusCreate.orderId} and status ${orderStatusCreate.status}`
     );
@@ -33,7 +35,7 @@ export default class OrderHistoryService {
         statusDatetime: orderStatusCreate.statusDatetime,
         isVisibleToCustomer: orderStatusCreate.isVisibleToCustomer,
         source: 'shopcore',
-        createdBy: 'shopcore',
+        createdBy,
         updatedBy: null,
       },
       { client: trx }

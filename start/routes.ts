@@ -11,6 +11,7 @@ import { middleware } from './kernel.js';
 import router from '@adonisjs/core/services/router';
 import OrdersController from '#controllers/orders_controller';
 import OrderStatusController from '#controllers/order_status_controller';
+import AdminOrdersController from '#controllers/admin_orders_controller';
 import TokenController from '#controllers/token_controller';
 import UsersController from '#controllers/users_controller';
 import StocksController from '#controllers/stocks_controller';
@@ -79,6 +80,10 @@ router
         .get('orders/:orderId/status-history', [OrderStatusController, 'history'])
         .use(middleware.permission({ permission: Permission.ORDERS_VIEW }))
         .use(middleware.businessRateLimit({ group: 'read' }));
+      router
+        .post('admin/orders/:orderId/cancel', [AdminOrdersController, 'cancel'])
+        .use(middleware.permission({ permission: Permission.ORDERS_MANAGE }))
+        .use(middleware.businessRateLimit({ group: 'write' }));
       router
         .post('orders/:orderId/payments', [PaymentsController, 'store'])
         .use(middleware.permission({ permission: Permission.ORDERS_CREATE }))

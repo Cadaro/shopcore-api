@@ -49,7 +49,7 @@ test.group('Order history', () => {
     );
     const records = await OrderHistory.query().where('order_id', orderId).orderBy('id');
     assert.equal(records[1].source, 'shopcore');
-    assert.equal(records[1].createdBy, 'shopcore');
+    assert.equal(records[1].createdBy, staff.uuid);
     assert.isNull(records[1].updatedBy);
 
     const response = await client
