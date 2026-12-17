@@ -25,6 +25,7 @@ import { guestSessionCreationThrottle, loginThrottle, registrationThrottle } fro
 
 router
   .group(() => {
+    // User and guest routes
     router.post('v1/guests', [GuestsController, 'store']).use(guestSessionCreationThrottle);
     router.post('payments/:provider/webhook', [PaymentsController, 'webhook']);
     router.group(() => {
@@ -35,36 +36,6 @@ router
         .only(['index', 'show'])
         .use('index', middleware.businessRateLimit({ group: 'read', allowGuests: true }))
         .use('show', middleware.businessRateLimit({ group: 'read', allowGuests: true }));
-      router
-        .post('admin/stocks', [AdminStocksController, 'store'])
-        .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
-      router
-        .get('admin/stocks', [AdminStocksController, 'index'])
-        .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
-      router
-        .get('admin/stocks/:itemId', [AdminStocksController, 'show'])
-        .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
-      router
-        .patch('admin/stocks/:itemId', [AdminStocksController, 'update'])
-        .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
-      router
-        .delete('admin/stocks/:itemId', [AdminStocksController, 'destroy'])
-        .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
-      router
-        .get('admin/categories', [AdminCategoriesController, 'index'])
-        .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
-      router
-        .get('admin/categories/:categoryId', [AdminCategoriesController, 'show'])
-        .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
-      router
-        .post('admin/categories', [AdminCategoriesController, 'store'])
-        .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
-      router
-        .patch('admin/categories/:categoryId', [AdminCategoriesController, 'update'])
-        .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
-      router
-        .delete('admin/categories/:categoryId', [AdminCategoriesController, 'destroy'])
-        .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
       router
         .resource('orders', OrdersController)
         .params({ orders: 'orderId' })
@@ -85,10 +56,6 @@ router
         .use(middleware.permission({ permission: Permission.ORDERS_VIEW }))
         .use(middleware.businessRateLimit({ group: 'read' }));
       router
-        .post('admin/orders/:orderId/cancel', [AdminOrdersController, 'cancel'])
-        .use(middleware.permission({ permission: Permission.ORDERS_MANAGE }))
-        .use(middleware.businessRateLimit({ group: 'write' }));
-      router
         .post('orders/:orderId/payments', [PaymentsController, 'store'])
         .use(middleware.permission({ permission: Permission.ORDERS_CREATE }))
         .use(middleware.businessRateLimit({ group: 'write' }));
@@ -106,6 +73,46 @@ router
         .put('customers/invoice-data', [InvoiceCustomersController, 'update'])
         .use(middleware.permission({ permission: Permission.INVOICE_DATA_MANAGE }));
     });
+    // Admin/staff routes
+    router
+      .group(() => {
+        router
+          .post('stocks', [AdminStocksController, 'store'])
+          .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
+        router
+          .get('stocks', [AdminStocksController, 'index'])
+          .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
+        router
+          .get('stocks/:itemId', [AdminStocksController, 'show'])
+          .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
+        router
+          .patch('stocks/:itemId', [AdminStocksController, 'update'])
+          .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
+        router
+          .delete('stocks/:itemId', [AdminStocksController, 'destroy'])
+          .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
+        router
+          .get('categories', [AdminCategoriesController, 'index'])
+          .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
+        router
+          .get('categories/:categoryId', [AdminCategoriesController, 'show'])
+          .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
+        router
+          .post('categories', [AdminCategoriesController, 'store'])
+          .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
+        router
+          .patch('categories/:categoryId', [AdminCategoriesController, 'update'])
+          .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
+        router
+          .delete('categories/:categoryId', [AdminCategoriesController, 'destroy'])
+          .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
+        router
+          .post('orders/:orderId/cancel', [AdminOrdersController, 'cancel'])
+          .use(middleware.permission({ permission: Permission.ORDERS_MANAGE }))
+          .use(middleware.businessRateLimit({ group: 'write' }));
+      })
+      .prefix('admin');
+    // Authentication routes
     router
       .group(() => {
         router
