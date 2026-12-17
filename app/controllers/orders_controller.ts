@@ -6,12 +6,16 @@ import { inject } from '@adonisjs/core';
 import logger from '@adonisjs/core/services/logger';
 import { createPaginationValidator } from '#validators/pagination';
 import { orderSortColumns } from '#common/pagination';
+import OrderStatusService from '#services/order_status_service';
 
 const paginationValidator = createPaginationValidator(Object.keys(orderSortColumns));
 
 @inject()
 export default class OrdersController {
-  constructor(private orderService: OrderService) {}
+  constructor(
+    private orderService: OrderService,
+    private orderStatusService: OrderStatusService
+  ) {}
 
   async index({ auth, request, response }: HttpContext) {
     const pagination = await request.validateUsing(paginationValidator, { data: request.qs() });
@@ -47,5 +51,11 @@ export default class OrdersController {
     logger.info(`Fetched order ${params.orderId} for user ${auth.user!.uuid}`);
 
     return response.ok(orderData);
+  }
+
+  async cancel({ auth, params, response }: HttpContext) {
+    // Permission middleware ensures authentication, so auth.user is guaranteed to exist
+    await this.orderStatusService.cancelCustomerOrder(params.orderId, auth.user!.uuid);
+    return response.noContent();
   }
 }

@@ -7,6 +7,21 @@ import type { OrderStatusInitiator } from '#types/order_status';
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database';
 
 export default class OrderStatusAuthorizationService {
+  async authorizeCustomerCancellation(
+    order: Order,
+    userId: string,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    const user = await User.query({ client: trx }).where('uuid', userId).first();
+    if (user?.role === Role.CUSTOMER && user.uuid === order.userId) {
+      return;
+    }
+
+    throw new ForbiddenException(
+      `User is not authorized to change order status to ${OrderStatus.CANCELED}`
+    );
+  }
+
   async authorize(
     order: Order,
     status: OrderStatus,

@@ -2017,6 +2017,60 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/InternalServerError'
+  /api/orders/{orderId}/cancel:
+    post:
+      tags:
+        - orders
+      summary: Cancel an order
+      description: >-
+        Cancels an order owned by the authenticated customer only while it is in
+        WAITING_FOR_PAYMENT. Repeating the request for an already CANCELED order
+        returns success without repeating history or stock changes. Other order
+        statuses return a domain error. The cancellation is atomic with order
+        history and stock restoration and is attributed to the customer. Requires
+        `orders.create`; customer write requests are rate limited. This endpoint
+        does not process or confirm payment refunds.
+      x-required-permission: orders.create
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Order canceled or already canceled; no refund is processed or confirmed
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedException'
+        '403':
+          description: Forbidden because the caller is not the customer who owns the order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenException'
+        '404':
+          description: Order or required stock item not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFoundException'
+        '422':
+          description: Order is not in a cancellable status or stock restoration violates a domain rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomainRuleException'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/InternalServerError'
   /api/orders/{orderId}/payments:
     post:
       tags:
