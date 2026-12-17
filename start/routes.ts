@@ -77,6 +77,10 @@ router
         .use('store', middleware.businessRateLimit({ group: 'write' }))
         .use('show', middleware.businessRateLimit({ group: 'read' }));
       router
+        .post('orders/:orderId/cancel', [OrdersController, 'cancel'])
+        .use(middleware.permission({ permission: Permission.ORDERS_CREATE }))
+        .use(middleware.businessRateLimit({ group: 'write' }));
+      router
         .get('orders/:orderId/status-history', [OrderStatusController, 'history'])
         .use(middleware.permission({ permission: Permission.ORDERS_VIEW }))
         .use(middleware.businessRateLimit({ group: 'read' }));
