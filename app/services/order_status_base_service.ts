@@ -9,6 +9,7 @@ import OrderHistoryService from '#services/order_history_service';
 import OrderStatusAuthorizationService from '#services/order_status_authorization_service';
 import db from '@adonisjs/lucid/services/db';
 import type { OrderStatusCreateDto, OrderStatusInitiator } from '#types/order_status';
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database';
 
 export default abstract class OrderStatusBaseService {
   private stockService = new StockService();
@@ -35,22 +36,40 @@ export default abstract class OrderStatusBaseService {
       if (!order) {
         throw new NotFoundException(`Order ${orderId} not found`);
       }
-      await this.authorizationService.authorize(order, status, initiator, trx);
-      logger.info(`Current status for order ${orderId} is ${order.status}`);
-      logger.info(`Validating status transition for order ${orderId}`);
-      OrderStatusValidatorService.validateTransition(
-        order.status as OrderStatus,
-        status,
-        order.deliveryMethod
-      );
-      if (status === OrderStatus.CANCELED) {
-        const items = await this.orderService.fetchItemsForStockRestoration(orderId, trx);
-        await this.stockService.restoreCanceledOrderStock(items, trx);
-      }
-      order.status = status;
-      await order.save();
-      logger.info(`Order ${orderId} successfully updated to status ${status}`);
-      await this.orderHistoryService.recordStatus(orderStatusCreate, trx, initiator);
+      await this.updateStatusForLockedOrder(order, orderStatusCreate, initiator, trx);
     });
+  }
+
+  protected async authorizeCustomerCancellation(
+    order: Order,
+    userId: string,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    await this.authorizationService.authorizeCustomerCancellation(order, userId, trx);
+  }
+
+  protected async updateStatusForLockedOrder(
+    order: Order,
+    orderStatusCreate: OrderStatusCreateDto,
+    initiator: OrderStatusInitiator,
+    trx: TransactionClientContract
+  ): Promise<void> {
+    const { orderId, status } = orderStatusCreate;
+    await this.authorizationService.authorize(order, status, initiator, trx);
+    logger.info(`Current status for order ${orderId} is ${order.status}`);
+    logger.info(`Validating status transition for order ${orderId}`);
+    OrderStatusValidatorService.validateTransition(
+      order.status as OrderStatus,
+      status,
+      order.deliveryMethod
+    );
+    if (status === OrderStatus.CANCELED) {
+      const items = await this.orderService.fetchItemsForStockRestoration(orderId, trx);
+      await this.stockService.restoreCanceledOrderStock(items, trx);
+    }
+    order.status = status;
+    await order.save();
+    logger.info(`Order ${orderId} successfully updated to status ${status}`);
+    await this.orderHistoryService.recordStatus(orderStatusCreate, trx, initiator);
   }
 }
