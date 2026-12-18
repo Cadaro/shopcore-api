@@ -36,16 +36,6 @@ export default class UserService {
     return { userId: user.uuid };
   }
 
-  async updateUserRole(userId: string, role: Role): Promise<void> {
-    const user = await User.findBy({ uuid: userId });
-    if (!user) {
-      throw new NotFoundException(`User ${userId} not found`);
-    }
-
-    user.role = role;
-    await user.save();
-  }
-
   async updateUser(userData: Partial<UserData>): Promise<void> {
     await db.transaction(async (trx) => {
       const user = await User.findBy({ uuid: userData.userId }, { client: trx });

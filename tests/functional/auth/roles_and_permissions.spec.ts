@@ -23,7 +23,7 @@ test.group('Roles and permissions', (group) => {
     const customer = await new CreateUser(generateRoleUser()).create();
     const customerToken = await createToken(customer);
     const denied = await client
-      .patch(`/api/auth/users/${customer.uuid}/role`)
+      .patch(`/api/admin/auth/users/${customer.uuid}/role`)
       .json({ role: Role.STAFF })
       .bearerToken(customerToken.token);
     denied.assertStatus(403);
@@ -31,7 +31,7 @@ test.group('Roles and permissions', (group) => {
     const admin = await new CreateUser(generateRoleAdmin()).create();
     const adminToken = await createToken(admin);
     const assigned = await client
-      .patch(`/api/auth/users/${customer.uuid}/role`)
+      .patch(`/api/admin/auth/users/${customer.uuid}/role`)
       .json({ role: Role.STAFF })
       .bearerToken(adminToken.token);
     assigned.assertStatus(204);
@@ -41,6 +41,30 @@ test.group('Roles and permissions', (group) => {
       .json(newItemWithoutItemId)
       .bearerToken(customerToken.token);
     stock.assertStatus(201);
+
+    const oldPath = await client
+      .patch(`/api/auth/users/${customer.uuid}/role`)
+      .json({ role: Role.CUSTOMER })
+      .bearerToken(adminToken.token);
+    oldPath.assertStatus(404);
+  });
+
+  test('role assignment preserves validation and no-content response', async ({ client }) => {
+    const customer = await new CreateUser(generateRoleUser()).create();
+    const admin = await new CreateUser(generateRoleAdmin()).create();
+    const adminToken = await createToken(admin);
+
+    const invalidRole = await client
+      .patch(`/api/admin/auth/users/${customer.uuid}/role`)
+      .json({ role: 'invalid' })
+      .bearerToken(adminToken.token);
+    invalidRole.assertStatus(422);
+
+    const assigned = await client
+      .patch(`/api/admin/auth/users/${customer.uuid}/role`)
+      .json({ role: Role.STAFF })
+      .bearerToken(adminToken.token);
+    assigned.assertStatus(204);
   });
 
   test('registration cannot assign a privileged role', async ({ client }) => {
