@@ -12,6 +12,7 @@ import router from '@adonisjs/core/services/router';
 import OrdersController from '#controllers/orders_controller';
 import OrderStatusController from '#controllers/order_status_controller';
 import AdminOrdersController from '#controllers/admin_orders_controller';
+import AdminUsersController from '#controllers/admin_users_controller';
 import TokenController from '#controllers/token_controller';
 import UsersController from '#controllers/users_controller';
 import StocksController from '#controllers/stocks_controller';
@@ -80,6 +81,9 @@ router
           .post('stocks', [AdminStocksController, 'store'])
           .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
         router
+          .patch('auth/users/:userId/role', [AdminUsersController, 'updateRole'])
+          .use(middleware.permission({ permission: Permission.ROLES_ASSIGN }));
+        router
           .get('stocks', [AdminStocksController, 'index'])
           .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
         router
@@ -123,9 +127,6 @@ router
         router
           .patch('users', [UsersController, 'update'])
           .use(middleware.permission({ permission: Permission.USERS_UPDATE }));
-        router
-          .patch('users/:userId/role', [UsersController, 'updateRole'])
-          .use(middleware.permission({ permission: Permission.ROLES_ASSIGN }));
         router
           .resource('users', UsersController)
           .apiOnly()
