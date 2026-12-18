@@ -1,3 +1,22 @@
+## PR title (required)
+
+<!--
+Use this exact format: <prefix>: <change summary>
+
+Derive <prefix> from the branch name (part before "/"):
+- feature/*  -> feat
+- fix/*      -> fix
+- docs/*     -> docs
+- refactor/* -> feat
+- chore/*    -> chore
+- test/*     -> test
+
+Rules:
+- Do not use [TASK], [P1], or similar tags in the title.
+- Keep <change summary> short, specific, and action-oriented.
+- Example: refactor/admin-role-assignment-route -> feat: move role assignment endpoint into admin route group
+-->
+
 ## Description
 
 <!-- Briefly describe the change and why it is needed. -->
@@ -23,6 +42,7 @@ Closes #
 
 ## Checklist
 
+- [ ] PR title follows `<prefix>: <change summary>` and the branch-prefix mapping above.
 - [ ] This change addresses the scope of the related issue.
 - [ ] I added or updated tests appropriate for the change.
 - [ ] I ran the required tests and quality checks.
