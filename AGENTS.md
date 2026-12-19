@@ -57,3 +57,11 @@ These rules are mandatory for automated code agents working in this repository.
    - `After #<current-issue-number>`
    - `Before #<current-issue-number>`
 3. Treat the newly created issue as a follow-up to the currently executed task.
+
+## 7) Pre-implementation planning artifact
+
+1. Before starting implementation work, create an implementation plan.
+2. Attach the plan to the current issue as an artifact (for example: a platform-generated issue attachment, file, or plan link visible in the issue context).
+3. If attaching an artifact is not possible, post the plan as an issue comment that starts with `### Implementation plan`.
+4. Obtain explicit user approval of the plan (in chat or on the issue) before starting implementation.
+5. Use the approved plan as the execution baseline for the task.
