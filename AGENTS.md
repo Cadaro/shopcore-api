@@ -1,0 +1,59 @@
+# Agent execution rules for this repository
+
+These rules are mandatory for automated code agents working in this repository.
+
+## 1) Issue-first workflow and branch creation
+
+1. Read the full issue before making any change.
+2. Read branch name from issue section **"Branch naming"**.
+3. Create branch with the exact branch name from the issue, including prefix and slash (for example: `feature/admin-order-management`).
+4. Do not remove, change, or shorten the prefix.
+5. After branch creation, verify current branch name is an exact match.
+6. If branch name is unclear or any step fails, stop and ask before coding.
+
+## 2) Testing requirements
+
+1. Run tests in Docker with Redis and MySQL using `.env.test` prepared from `.env.test.example`.
+2. If tests cannot be run, report:
+   - exact command attempted,
+   - exact failure reason,
+   - what is required to run tests successfully.
+3. Before finishing work, run the full test suite for the repository. Do not run only newly added or modified tests.
+4. Before opening a PR, run the required validation set and report real results:
+   - tests/coverage using local workflow (`npm test` and `npm run test:coverage`) or CI-mode commands (`npm run test:ci` and `npm run test:coverage:ci`) with test services running,
+   - `npm run lint`,
+   - `npm run typecheck`,
+   - `npm run format:check`,
+   - `npm run build`.
+
+## 3) PR safety
+
+1. Never include sensitive data in PR title, PR description, comments, commits, logs, or attachments, even if it is fake.
+2. Do not include `.env.test.example` in PR changes unless the issue explicitly requires editing that file.
+3. Pull request description structure must follow `.github/pull_request_template.md`.
+
+## 4) Architecture and code conventions
+
+1. Prefer `enum` over union types for reusable domain constants.
+2. Place abstract classes in `types/contracts` (not in `types` root).
+3. Keep admin endpoints and customer endpoints separated into dedicated route/controller/service paths.
+4. If admin and customer services implement similar business logic, create a shared base service and let both admin and customer services inherit from it.
+5. Method overriding after inheritance is allowed when admin/customer behavior must differ; keep common logic in the base service and override only the domain-specific part.
+6. If introducing `extends` and `override` is unnecessary or adds complexity, keep separate admin and customer logic instead of forcing shared abstractions.
+7. In controllers, do not inline awaited service calls directly inside `return response.*(...)`. First assign result to a local variable, then return the response with that variable.
+   - Preferred:
+     - `const someData = await this.someService.fetchSomeData(param1, param2)`
+     - `return response.ok(someData)`
+
+## 5) Post-change review requirements
+
+1. After implementing code changes and running tests, run a subagent code review.
+2. The review must check consistency with existing repository implementation and programming patterns.
+
+## 6) Follow-up issue handling
+
+1. If, during task implementation, you identify code that needs a fix or improvement outside the current issue scope, create a new follow-up issue.
+2. Add a relation comment in the new issue using one of these formats:
+   - `After #<current-issue-number>`
+   - `Before #<current-issue-number>`
+3. Treat the newly created issue as a follow-up to the currently executed task.

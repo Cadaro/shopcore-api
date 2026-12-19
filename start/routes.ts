@@ -13,6 +13,7 @@ import OrdersController from '#controllers/orders_controller';
 import OrderStatusController from '#controllers/order_status_controller';
 import AdminOrdersController from '#controllers/admin_orders_controller';
 import AdminUsersController from '#controllers/admin_users_controller';
+import AdminOrderStatusController from '#controllers/admin_order_status_controller';
 import TokenController from '#controllers/token_controller';
 import UsersController from '#controllers/users_controller';
 import StocksController from '#controllers/stocks_controller';
@@ -111,7 +112,19 @@ router
           .delete('categories/:categoryId', [AdminCategoriesController, 'destroy'])
           .use(middleware.permission({ permission: Permission.PRODUCTS_MANAGE }));
         router
-          .post('orders/:orderId/cancel', [AdminOrdersController, 'cancel'])
+          .get('orders', [AdminOrdersController, 'index'])
+          .use(middleware.permission({ permission: Permission.ORDERS_MANAGE }))
+          .use(middleware.businessRateLimit({ group: 'read' }));
+        router
+          .get('orders/:orderId', [AdminOrdersController, 'show'])
+          .use(middleware.permission({ permission: Permission.ORDERS_MANAGE }))
+          .use(middleware.businessRateLimit({ group: 'read' }));
+        router
+          .get('orders/:orderId/status-history', [AdminOrderStatusController, 'history'])
+          .use(middleware.permission({ permission: Permission.ORDERS_MANAGE }))
+          .use(middleware.businessRateLimit({ group: 'read' }));
+        router
+          .post('orders/:orderId/cancel', [AdminOrderStatusController, 'cancel'])
           .use(middleware.permission({ permission: Permission.ORDERS_MANAGE }))
           .use(middleware.businessRateLimit({ group: 'write' }));
       })

@@ -2017,6 +2017,188 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/InternalServerError'
+  /api/admin/orders:
+    get:
+      tags:
+        - orders
+      summary: List all admin order summaries
+      description: >-
+        Returns a paginated list of all orders. Optional filters match the current order status,
+        the order email exactly (case-insensitive), and an inclusive order creation-date range.
+        Date values use YYYY-MM-DD. Requires `orders.manage`; requests are rate limited.
+      x-required-permission: orders.manage
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          description: Page number (defaults to 1)
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: perPage
+          in: query
+          description: Items per page (defaults to 20; maximum 100)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: sort
+          in: query
+          description: >-
+            Sort by orderId, status, createdAt, or updatedAt using field:asc|desc
+            (defaults to createdAt:desc)
+          schema:
+            type: string
+            pattern: '^(orderId|status|createdAt|updatedAt):(asc|desc)$'
+        - name: status
+          in: query
+          description: Filter by current order status
+          schema:
+            $ref: '#/components/schemas/OrderStatus'
+        - name: customerEmail
+          in: query
+          description: Exact, case-insensitive match against the email stored on the order
+          schema:
+            type: string
+            format: email
+        - name: createdAtFrom
+          in: query
+          description: Inclusive start date for the order creation-date range
+          schema:
+            type: string
+            format: date
+        - name: createdAtTo
+          in: query
+          description: Inclusive end date for the order creation-date range
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Paginated order summaries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOrderSummaryDto'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedException'
+        '403':
+          description: Forbidden because the caller lacks orders.manage
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenException'
+        '422':
+          description: Invalid pagination, filter, or date-range parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomainRuleException'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/InternalServerError'
+  /api/admin/orders/{orderId}:
+    get:
+      tags:
+        - orders
+      summary: Get any order as staff or admin
+      description: Retrieve the details of an order by id. Requires `orders.manage`; requests are rate limited.
+      x-required-permission: orders.manage
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Order found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDataDto'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedException'
+        '403':
+          description: Forbidden because the caller lacks orders.manage
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenException'
+        '404':
+          description: Order not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFoundException'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/InternalServerError'
+  /api/admin/orders/{orderId}/status-history:
+    get:
+      tags:
+        - orders
+      summary: Get complete order status history
+      description: >-
+        Returns every status-history entry for the order, oldest first, including entries not
+        visible to customers. This is read-only and requires `orders.manage`; requests are rate limited.
+      x-required-permission: orders.manage
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Complete order status history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OrderHistoryDto'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedException'
+        '403':
+          description: Forbidden because the caller lacks orders.manage
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenException'
+        '404':
+          description: Order not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFoundException'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/InternalServerError'
   /api/orders/{orderId}/cancel:
     post:
       tags:
