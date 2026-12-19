@@ -43,9 +43,10 @@ test.group('Database integrity constraints', () => {
   test('rejects an order with a duplicate order id', async ({ assert }) => {
     const user = await new CreateUser(generateRoleUser()).create();
     const orderId = randomUUID();
-    await Order.create(orderAttributes(orderId, user.uuid));
+    const order = await Order.create(orderAttributes(orderId, user.uuid));
 
     await assert.rejects(() => Order.create(orderAttributes(orderId, user.uuid)));
+    await order.delete();
   });
 
   test('rejects status updates for orders that do not exist', async ({ assert }) => {

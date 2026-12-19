@@ -3,12 +3,17 @@ import { OrderStatus } from '#types/enum/order_status';
 import { OrderStatusValidatorService } from '#services/order_status_validator_service';
 import { NotFoundException } from '#exceptions/domain_exception';
 import Order from '#models/order';
+import OrderHistory from '#models/order_history';
 import OrderService from '#services/order_service';
 import StockService from '#services/stock_service';
 import OrderHistoryService from '#services/order_history_service';
 import OrderStatusAuthorizationService from '#services/order_status_authorization_service';
 import db from '@adonisjs/lucid/services/db';
-import type { OrderStatusCreateDto, OrderStatusInitiator } from '#types/order_status';
+import type {
+  OrderHistoryDto,
+  OrderStatusCreateDto,
+  OrderStatusInitiator,
+} from '#types/order_status';
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database';
 
 export default abstract class OrderStatusBaseService {
@@ -46,6 +51,29 @@ export default abstract class OrderStatusBaseService {
     trx: TransactionClientContract
   ): Promise<void> {
     await this.authorizationService.authorizeCustomerCancellation(order, userId, trx);
+  }
+
+  protected async fetchStatusHistory(
+    orderId: string,
+    options: { userId?: string; includeNonCustomerVisible: boolean }
+  ): Promise<Array<OrderHistoryDto>> {
+    const orderQuery = Order.query().where('orderId', orderId);
+    if (options.userId) {
+      orderQuery.where('userId', options.userId);
+    }
+    if (!(await orderQuery.first())) {
+      throw new NotFoundException(`Order ${orderId} not found`);
+    }
+
+    const historyQuery = OrderHistory.query().where('orderId', orderId);
+    if (!options.includeNonCustomerVisible) {
+      historyQuery.andWhere('is_visible_to_customer', true);
+    }
+    const history = await historyQuery.orderBy('status_datetime', 'asc').orderBy('id', 'asc');
+    return history.map((entry) => ({
+      status: entry.status,
+      statusDatetime: entry.statusDatetime.toISO()!,
+    }));
   }
 
   protected async updateStatusForLockedOrder(
