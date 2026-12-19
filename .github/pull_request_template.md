@@ -1,7 +1,7 @@
-## PR title (required)
-
 <!--
-Use this exact format: <prefix>: <change summary>
+Set the PR TITLE in the GitHub title field, not in this PR description body.
+
+Use this exact title format: <prefix>: <change summary>
 
 Derive <prefix> from the branch name (part before "/"):
 - feature/*  -> feat
