@@ -78,6 +78,13 @@ export type OrderSummaryDto = {
   updatedAt?: DateTime;
 };
 
+export type OrderListFilters = {
+  status?: OrderStatus;
+  customerEmail?: string;
+  createdAtFrom?: string;
+  createdAtTo?: string;
+};
+
 export type OrderCreateRequestDto = {
   firstName?: string;
   lastName?: string;
