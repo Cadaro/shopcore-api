@@ -31,3 +31,17 @@ export type DeliveryAddressDb = {
   region?: string;
   countryCode: CountryCode;
 };
+
+export type DeliveryOptionDto = {
+  optionId: number;
+  courier: string;
+  method: DeliveryMethod;
+  countryCode: CountryCode;
+  price: number;
+  currency: Currency;
+  vatRate: number;
+};
+
+export type AdminDeliveryOptionDto = DeliveryOptionDto & {
+  isAvailable: boolean;
+};
