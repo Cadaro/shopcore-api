@@ -4,6 +4,7 @@ import type { BelongsTo } from '@adonisjs/lucid/types/relations';
 import { type OrderStatus } from '#types/enum/order_status';
 import Order from '#models/order';
 import type { OrderHistorySource } from '#types/order_status';
+import type { OrderHoldReason } from '#types/enum/order_hold_reason';
 
 export default class OrderHistory extends BaseModel {
   @belongsTo(() => Order)
@@ -38,4 +39,10 @@ export default class OrderHistory extends BaseModel {
 
   @column.dateTime()
   declare statusDatetime: DateTime;
+
+  @column()
+  declare holdReason: OrderHoldReason | null;
+
+  @column()
+  declare comment: string | null;
 }

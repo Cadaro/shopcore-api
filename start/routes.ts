@@ -176,6 +176,10 @@ router
               .post(':orderId/cancel', [AdminOrderStatusController, 'cancel'])
               .use(middleware.permission({ permission: Permission.ORDERS_MANAGE }))
               .use(middleware.businessRateLimit({ group: 'write' }));
+            router
+              .patch(':orderId/status', [AdminOrderStatusController, 'updateStatus'])
+              .use(middleware.permission({ permission: Permission.ORDERS_MANAGE }))
+              .use(middleware.businessRateLimit({ group: 'write' }));
           })
           .prefix('orders');
       })

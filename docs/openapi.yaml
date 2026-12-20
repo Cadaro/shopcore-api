@@ -259,6 +259,15 @@ components:
           'RETURN_TO_SENDER',
         ]
       example: 'PROCESSING'
+    OrderHoldReason:
+      type: string
+      description: Allowed reasons for placing an order on hold
+      enum:
+        - ORDER_ISSUE
+        - LABEL_ISSUE
+        - STOCK_ISSUE
+        - ADDRESS_ISSUE
+        - OTHER
     CustomerType:
       type: string
       enum: ['PERSON', 'COMPANY']
@@ -1021,6 +1030,24 @@ components:
         statusDatetime:
           type: string
           format: date-time
+        holdReason:
+          $ref: '#/components/schemas/OrderHoldReason'
+        comment:
+          type: string
+          nullable: true
+    AdminOrderStatusRequest:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        holdReason:
+          $ref: '#/components/schemas/OrderHoldReason'
+        comment:
+          type: string
+          minLength: 1
+          maxLength: 4000
 paths:
   /api/auth/token:
     post:
@@ -1551,6 +1578,62 @@ paths:
           description: Category not found
         '409':
           description: Category is the default or has children
+  /api/admin/orders/{orderId}/status:
+    patch:
+      tags:
+        - orders
+      summary: Change an order status
+      description: >-
+        Transition an order using the shared workflow. Staff and administrators may
+        transition to PROCESSING, ON_HOLD, COMPLETED, and SENT. ON_HOLD requires an
+        allowed holdReason and a non-empty comment. Courier-only statuses and legacy
+        RETURNED transitions are rejected. The change and history entry are atomic and
+        attributed to the authenticated staff/admin user. Requires `orders.manage`.
+      x-required-permission: orders.manage
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminOrderStatusRequest'
+      responses:
+        '200':
+          description: The newly recorded status-history entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderHistoryDto'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnauthorizedException'
+        '403':
+          description: Forbidden or invalid actor/status transition
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForbiddenException'
+        '422':
+          description: Invalid hold metadata or status transition
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/InternalServerError'
   /api/admin/orders/{orderId}/cancel:
     post:
       tags:

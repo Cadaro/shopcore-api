@@ -15,6 +15,8 @@ import type {
   OrderStatusInitiator,
 } from '#types/order_status';
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database';
+import { DomainRuleException } from '#exceptions/domain_exception';
+import { OrderHoldReason } from '#types/enum/order_hold_reason';
 
 export default abstract class OrderStatusBaseService {
   private stockService = new StockService();
@@ -30,9 +32,16 @@ export default abstract class OrderStatusBaseService {
     orderStatusCreate: OrderStatusCreateDto,
     initiator: OrderStatusInitiator = { type: 'system' }
   ): Promise<void> {
+    await this.updateStatusAndReturnHistory(orderStatusCreate, initiator);
+  }
+
+  protected async updateStatusAndReturnHistory(
+    orderStatusCreate: OrderStatusCreateDto,
+    initiator: OrderStatusInitiator = { type: 'system' }
+  ): Promise<OrderHistoryDto> {
     const { orderId, status } = orderStatusCreate;
     logger.info(`Start updating order ${orderId} to status ${status}`);
-    await db.transaction(async (trx) => {
+    return db.transaction(async (trx) => {
       logger.info(`Checking current status for order ${orderId}`);
       const order = await Order.query({ client: trx })
         .where('orderId', orderId)
@@ -41,7 +50,18 @@ export default abstract class OrderStatusBaseService {
       if (!order) {
         throw new NotFoundException(`Order ${orderId} not found`);
       }
-      await this.updateStatusForLockedOrder(order, orderStatusCreate, initiator, trx);
+      const history = await this.updateStatusForLockedOrder(
+        order,
+        orderStatusCreate,
+        initiator,
+        trx
+      );
+      return {
+        status: history.status,
+        statusDatetime: history.statusDatetime.toISO()!,
+        ...(history.holdReason ? { holdReason: history.holdReason } : {}),
+        ...(history.comment ? { comment: history.comment } : {}),
+      };
     });
   }
 
@@ -73,6 +93,8 @@ export default abstract class OrderStatusBaseService {
     return history.map((entry) => ({
       status: entry.status,
       statusDatetime: entry.statusDatetime.toISO()!,
+      ...(entry.holdReason ? { holdReason: entry.holdReason } : {}),
+      ...(entry.comment ? { comment: entry.comment } : {}),
     }));
   }
 
@@ -81,8 +103,23 @@ export default abstract class OrderStatusBaseService {
     orderStatusCreate: OrderStatusCreateDto,
     initiator: OrderStatusInitiator,
     trx: TransactionClientContract
-  ): Promise<void> {
+  ): Promise<OrderHistory> {
     const { orderId, status } = orderStatusCreate;
+    if (status === OrderStatus.ON_HOLD) {
+      const holdReason = orderStatusCreate.holdReason;
+      const comment = orderStatusCreate.comment?.trim();
+      if (!holdReason || !Object.values(OrderHoldReason).includes(holdReason)) {
+        throw new DomainRuleException('ON_HOLD requires an allowed hold reason', [
+          { field: 'holdReason', rule: 'enum', message: 'Allowed hold reason is required' },
+        ]);
+      }
+      if (!comment) {
+        throw new DomainRuleException('ON_HOLD requires an explanatory comment', [
+          { field: 'comment', rule: 'required', message: 'Comment is required' },
+        ]);
+      }
+      orderStatusCreate.comment = comment;
+    }
     await this.authorizationService.authorize(order, status, initiator, trx);
     logger.info(`Current status for order ${orderId} is ${order.status}`);
     logger.info(`Validating status transition for order ${orderId}`);
@@ -98,6 +135,6 @@ export default abstract class OrderStatusBaseService {
     order.status = status;
     await order.save();
     logger.info(`Order ${orderId} successfully updated to status ${status}`);
-    await this.orderHistoryService.recordStatus(orderStatusCreate, trx, initiator);
+    return this.orderHistoryService.recordStatus(orderStatusCreate, trx, initiator);
   }
 }

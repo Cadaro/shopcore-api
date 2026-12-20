@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon';
 import { OrderStatus } from '#types/enum/order_status';
 import vine from '@vinejs/vine';
+import { OrderHoldReason } from '#types/enum/order_hold_reason';
 
 const dateOnlyRule = vine.createRule((value, _options, field) => {
   if (!field.isValid || typeof value !== 'string') {
@@ -27,5 +28,22 @@ export const adminOrderFiltersValidator = vine.create(
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .use(dateOnlyRule())
       .optional(),
+  })
+);
+
+export const adminOrderStatusValidator = vine.create(
+  vine.object({
+    status: vine.enum(OrderStatus),
+    holdReason: vine
+      .enum(OrderHoldReason)
+      .optional()
+      .requiredWhen('status', '=', OrderStatus.ON_HOLD),
+    comment: vine
+      .string()
+      .trim()
+      .minLength(1)
+      .maxLength(4000)
+      .optional()
+      .requiredWhen('status', '=', OrderStatus.ON_HOLD),
   })
 );
