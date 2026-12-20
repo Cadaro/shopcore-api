@@ -23,12 +23,12 @@ export default class OrderHistoryService {
     orderStatusCreate: OrderStatusCreateDto,
     trx: TransactionClientContract,
     initiator: OrderStatusInitiator = { type: 'system' }
-  ): Promise<void> {
+  ): Promise<OrderHistory> {
     const createdBy = initiator.type === 'user' ? initiator.userId : 'shopcore';
     logger.info(
       `Saving order status history for order ${orderStatusCreate.orderId} and status ${orderStatusCreate.status}`
     );
-    await OrderHistory.create(
+    const history = await OrderHistory.create(
       {
         orderId: orderStatusCreate.orderId,
         status: orderStatusCreate.status,
@@ -37,9 +37,14 @@ export default class OrderHistoryService {
         source: 'shopcore',
         createdBy,
         updatedBy: null,
+        holdReason:
+          orderStatusCreate.status === OrderStatus.ON_HOLD ? orderStatusCreate.holdReason : null,
+        comment:
+          orderStatusCreate.status === OrderStatus.ON_HOLD ? orderStatusCreate.comment : null,
       },
       { client: trx }
     );
     logger.info(`Order status history for order ${orderStatusCreate.orderId} saved successfully`);
+    return history;
   }
 }

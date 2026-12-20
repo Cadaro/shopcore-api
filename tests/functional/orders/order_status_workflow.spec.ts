@@ -17,6 +17,7 @@ import { CreateUser } from '#tests/data/users/user';
 import { OrderStatus } from '#types/enum/order_status';
 import { PaymentMethod } from '#types/enum/payment_method';
 import { Role } from '#types/enum/role';
+import { OrderHoldReason } from '#types/enum/order_hold_reason';
 
 test.group('Order status workflow', () => {
   const orders = new OrderService();
@@ -299,7 +300,14 @@ test.group('Order status workflow', () => {
       /not authorized/
     );
     await change(OrderStatus.PROCESSING, staff.uuid);
-    await change(OrderStatus.ON_HOLD, staff.uuid);
+    await statuses.updateStatus(
+      {
+        ...request(orderId, OrderStatus.ON_HOLD),
+        holdReason: OrderHoldReason.LABEL_ISSUE,
+        comment: 'Shipping label needs correction',
+      },
+      { type: 'user', userId: staff.uuid }
+    );
     await assert.rejects(() => change(OrderStatus.COMPLETED, staff.uuid));
     await change(OrderStatus.PROCESSING, staff.uuid);
     await change(OrderStatus.COMPLETED, staff.uuid);

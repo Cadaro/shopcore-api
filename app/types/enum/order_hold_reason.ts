@@ -1,0 +1,7 @@
+export enum OrderHoldReason {
+  ORDER_ISSUE = 'ORDER_ISSUE',
+  LABEL_ISSUE = 'LABEL_ISSUE',
+  STOCK_ISSUE = 'STOCK_ISSUE',
+  ADDRESS_ISSUE = 'ADDRESS_ISSUE',
+  OTHER = 'OTHER',
+}
