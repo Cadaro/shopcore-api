@@ -864,6 +864,14 @@ components:
           $ref: '#/components/schemas/CurrencyCode'
         vatRate:
           type: number
+    AdminDeliveryOption:
+      allOf:
+        - $ref: '#/components/schemas/DeliveryOption'
+        - type: object
+          required: [isAvailable]
+          properties:
+            isAvailable:
+              type: boolean
     DeliverySelection:
       type: object
       required: [optionId, countryCode]
@@ -2189,6 +2197,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PreconditionRequiredException'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/InternalServerError'
+  /api/admin/delivery-options:
+    get:
+      tags: [delivery-options]
+      summary: List all delivery options for administration
+      description: Returns an unpaginated list across all countries, including available and unavailable options. Requires `products.manage`. Requests are rate limited.
+      x-required-permission: products.manage
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Delivery catalog options
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminDeliveryOption'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
         '429':
           $ref: '#/components/responses/TooManyRequests'
         default:

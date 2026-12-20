@@ -25,6 +25,7 @@ import PaymentsController from '#controllers/payments_controller';
 import CustomerReturnsController from '#controllers/customer_returns_controller';
 import AdminReturnsController from '#controllers/admin_returns_controller';
 import DeliveryOptionsController from '#controllers/delivery_options_controller';
+import AdminDeliveryOptionsController from '#controllers/admin_delivery_options_controller';
 import { Permission } from '#types/enum/permission';
 import { guestSessionCreationThrottle, loginThrottle, registrationThrottle } from '#start/limiter';
 
@@ -121,6 +122,15 @@ router
         router
           .patch('auth/users/:userId/role', [AdminUsersController, 'updateRole'])
           .use(middleware.permission({ permission: Permission.ROLES_ASSIGN }));
+
+        // Delivery options
+        router
+          .resource('delivery-options', AdminDeliveryOptionsController)
+          .as('admin_delivery_options')
+          .apiOnly()
+          .only(['index'])
+          .use('index', middleware.permission({ permission: Permission.PRODUCTS_MANAGE }))
+          .use('index', middleware.businessRateLimit({ group: 'read' }));
 
         // Stocks
         router

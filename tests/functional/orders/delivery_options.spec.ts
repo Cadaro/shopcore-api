@@ -2,12 +2,16 @@ import { test } from '@japa/runner';
 import DeliveryOption from '#models/delivery_option';
 import Order from '#models/order';
 import TokenService from '#services/token_service';
+import AdminDeliveryOptionService from '#services/admin_delivery_option_service';
+import DeliveryOptionService from '#services/delivery_option_service';
 import { Currency } from '#types/enum/currency_code';
 import { CountryCode } from '#types/enum/country_code';
 import { DeliveryMethod } from '#types/enum/delivery_method';
 import { orderCreateWithAvailableStock } from '#tests/data/orders/order_create_with_available_stock';
 import { CreateUser } from '#tests/data/users/user';
 import { generateRoleUser } from '#tests/data/users/role_user';
+import { generateRoleAdmin } from '#tests/data/users/role_admin';
+import { generateRoleStaff } from '#tests/data/users/role_staff';
 import clearRateLimits from '#tests/helpers/clear_rate_limits';
 import db from '@adonisjs/lucid/services/db';
 
@@ -122,13 +126,87 @@ test.group('Delivery options', (group) => {
     const selected = options.find(
       (option: { optionId: number }) => option.optionId === ids.selected
     );
-    assert.isNumber(selected.optionId);
-    assert.equal(selected.price, 12);
-    assert.equal(selected.countryCode, CountryCode.DE);
-    assert.isNumber(selected.vatRate);
-    assert.equal(selected.vatRate, 0.19);
-    assert.notProperty(selected, 'createdBy');
-    assert.notProperty(selected, 'updatedBy');
+    assert.deepEqual(selected, {
+      optionId: ids.selected,
+      courier: 'Cheaper courier',
+      method: DeliveryMethod.HOME_DELIVERY,
+      countryCode: CountryCode.DE,
+      price: 12,
+      currency: Currency.EUR,
+      vatRate: 0.19,
+    });
+  });
+
+  test('lists active and inactive options only to authorized catalog managers', async ({
+    client,
+    assert,
+  }) => {
+    for (const roleData of [generateRoleAdmin(), generateRoleStaff()]) {
+      const user = await new CreateUser(roleData).create();
+      const accessToken = (await new TokenService().createToken(user)).token;
+      const response = await client.get('/api/admin/delivery-options').bearerToken(accessToken);
+      response.assertStatus(200);
+      const options = response.body() as Array<{
+        optionId: number;
+        countryCode: CountryCode;
+        isAvailable: boolean;
+      }>;
+      assert.include(
+        options.map((option) => option.optionId),
+        ids.selected
+      );
+      assert.include(
+        options.map((option) => option.optionId),
+        ids.unavailable
+      );
+      assert.include(
+        options.map((option) => option.optionId),
+        ids.otherCountry
+      );
+      assert.equal(
+        options.find((option) => option.optionId === ids.unavailable)?.isAvailable,
+        false
+      );
+      assert.equal(options.find((option) => option.optionId === ids.selected)?.isAvailable, true);
+      assert.equal(
+        options.find((option) => option.optionId === ids.otherCountry)?.countryCode,
+        CountryCode.FR
+      );
+      assert.deepEqual(
+        options.find((option) => option.optionId === ids.unavailable),
+        {
+          optionId: ids.unavailable,
+          courier: 'Test courier',
+          method: DeliveryMethod.HOME_DELIVERY,
+          countryCode: CountryCode.DE,
+          price: 1,
+          currency: Currency.EUR,
+          vatRate: 0.19,
+          isAvailable: false,
+        }
+      );
+    }
+
+    const customerResponse = await client.get('/api/admin/delivery-options').bearerToken(token);
+    customerResponse.assertStatus(403);
+
+    const anonymousResponse = await client.get('/api/admin/delivery-options');
+    anonymousResponse.assertStatus(401);
+  });
+
+  test('returns mapped DTOs rather than database models from both listing services', async ({
+    assert,
+  }) => {
+    const customerOptions = await new DeliveryOptionService().fetchAvailableOptions(CountryCode.DE);
+    const adminOptions = await new AdminDeliveryOptionService().fetchAllOptions();
+    const customerOption = customerOptions.find((option) => option.optionId === ids.selected);
+    const adminOption = adminOptions.find((option) => option.optionId === ids.unavailable);
+    assert.exists(customerOption);
+    assert.exists(adminOption);
+    assert.notInstanceOf(customerOption, DeliveryOption);
+    assert.notInstanceOf(adminOption, DeliveryOption);
+    assert.notProperty(customerOption, 'isAvailable');
+    assert.propertyVal(adminOption, 'isAvailable', false);
   });
 
   test('rejects unknown, unavailable and wrong-currency selections', async ({ client }) => {

@@ -1,17 +1,21 @@
 import { DomainRuleException } from '#exceptions/domain_exception';
+import DeliveryOptionDataMapper from '#mappers/delivery_option_data_mapper';
 import DeliveryOption from '#models/delivery_option';
-import type { DeliverySelectionDto } from '#types/delivery_data';
+import type { DeliveryOptionDto, DeliverySelectionDto } from '#types/delivery_data';
 import type { Currency } from '#types/enum/currency_code';
 import { DeliveryMethod } from '#types/enum/delivery_method';
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database';
 import type { CountryCode } from '#types/enum/country_code';
 
 export default class DeliveryOptionService {
-  async fetchAvailableOptions(countryCode: CountryCode) {
-    return DeliveryOption.query()
+  private deliveryOptionDataMapper = new DeliveryOptionDataMapper();
+
+  async fetchAvailableOptions(countryCode: CountryCode): Promise<DeliveryOptionDto[]> {
+    const options = await DeliveryOption.query()
       .where('is_available', true)
       .where('country_code', countryCode)
       .orderBy('id');
+    return options.map((option) => this.deliveryOptionDataMapper.mapOptionModelToOptionDto(option));
   }
 
   async resolveSelection(
