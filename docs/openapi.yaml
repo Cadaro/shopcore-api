@@ -238,7 +238,7 @@ components:
       example: 'PLN'
     DeliveryMethod:
       type: string
-      enum: ['PICKUP_POINT', 'HOME_DELIVERY']
+      enum: ['PICKUP_POINT', 'HOME_DELIVERY', 'PERSONAL_PICKUP']
     OrderStatus:
       type: string
       description: Possible statuses for order
@@ -836,6 +836,46 @@ components:
           type: string
           format: date-time
 
+    DeliveryOption:
+      type: object
+      required: [optionId, courier, method, countryCode, price, currency, vatRate]
+      properties:
+        optionId:
+          type: integer
+          minimum: 1
+        courier:
+          type: string
+        method:
+          $ref: '#/components/schemas/DeliveryMethod'
+        countryCode:
+          $ref: '#/components/schemas/CountryCode'
+        price:
+          type: number
+          description: Amount in major currency units
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        vatRate:
+          type: number
+    DeliverySelection:
+      type: object
+      required: [optionId, countryCode]
+      properties:
+        optionId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+          description: Identifier of an available option returned by GET /api/delivery-options
+        countryCode:
+          $ref: '#/components/schemas/CountryCode'
+        address:
+          $ref: '#/components/schemas/Address'
+          description: Required for HOME_DELIVERY; its countryCode must match the selected country
+        pickupPointId:
+          type: string
+          description: Required for PICKUP_POINT
+        additionalNote:
+          type: string
+          maxLength: 50
     DeliveryData:
       type: object
       required:
@@ -951,7 +991,6 @@ components:
         status:
           $ref: '#/components/schemas/OrderStatus'
         delivery:
-          type: object
           $ref: '#/components/schemas/DeliveryData'
         details:
           type: array
@@ -985,8 +1024,7 @@ components:
         paymentMethod:
           $ref: '#/components/schemas/PaymentMethod'
         delivery:
-          type: object
-          $ref: '#/components/schemas/DeliveryData'
+          $ref: '#/components/schemas/DeliverySelection'
         items:
           type: array
           items:
@@ -998,12 +1036,15 @@ components:
         phoneNumber: '1-473-223-4290'
         paymentMethod: 'BANK_TRANSFER'
         delivery:
-          courier: 'GLOBAL COURIER INC'
-          method: 'PICKUP_POINT'
+          optionId: 1
+          countryCode: 'DE'
+          address:
+            streetName: 'Main Street'
+            streetNumber: '10'
+            city: 'Berlin'
+            postalCode: '10115'
+            countryCode: 'DE'
           additionalNote: 'pin code 1234'
-          deliveryPrice: 9
-          deliveryVatRate: 0.23
-          currency: 'EUR'
         items:
           - itemId: 'abc123'
             itemName: 'Blue T-Shirt'
@@ -1999,6 +2040,45 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/InternalServerError'
+  /api/delivery-options:
+    get:
+      tags:
+        - orders
+      summary: List available delivery options
+      description: Returns available catalog entries for the selected country. Customers use a bearer token; guests provide an X-Guest-Token from POST /api/v1/guests. Requests are rate limited.
+      parameters:
+        - in: query
+          name: countryCode
+          required: true
+          schema:
+            $ref: '#/components/schemas/CountryCode'
+        - in: header
+          name: X-Guest-Token
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: Required for guest requests
+      security:
+        - bearerAuth: []
+        - {}
+      responses:
+        '200':
+          description: Available delivery options
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeliveryOption'
+        '422':
+          description: Missing or invalid country code
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '428':
+          description: A valid guest session is required
+        default:
+          $ref: '#/components/responses/InternalServerError'
   /api/orders:
     get:
       tags:
@@ -2061,7 +2141,7 @@ paths:
       tags:
         - orders
       summary: Create order
-      description: Create a new order for the authenticated user. Prepaid BANK_TRANSFER orders start in WAITING_FOR_PAYMENT; COD orders start in NEW. Requires `orders.create`. Customer write requests are rate limited by access token. Hidden, soft-deleted, or depleted stocks cannot be ordered and result in an insufficient-stock response.
+      description: Create an order using an available delivery option ID. The server resolves delivery pricing and requires the option currency to match all item currencies. Prepaid BANK_TRANSFER orders start in WAITING_FOR_PAYMENT; COD orders start in NEW. Requires `orders.create`. Customer write requests are rate limited by access token. Hidden, soft-deleted, or depleted stocks cannot be ordered and result in an insufficient-stock response.
       x-required-permission: orders.create
       security:
         - bearerAuth: []

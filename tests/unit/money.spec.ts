@@ -1,5 +1,6 @@
 import { test } from '@japa/runner';
 import { fromMinor, sumLineAmounts, toMinor, vatForNet } from '#common/money';
+import { moneyColumn } from '#models/types/money';
 
 test.group('Money', () => {
   test('converts and rounds decimal values without binary floating-point arithmetic', ({
@@ -25,6 +26,13 @@ test.group('Money', () => {
     assert.equal(vatForNet(1001n, '0.23'), 230n);
     assert.equal(vatForNet(50n, '0.01'), 1n);
     assert.equal(vatForNet(-50n, '0.01'), -1n);
+  });
+
+  test('preserves null in nullable money columns', ({ assert }) => {
+    assert.isNull(moneyColumn.prepare(null));
+    assert.isNull(moneyColumn.consume(null));
+    assert.equal(moneyColumn.prepare(3.25), '325');
+    assert.equal(moneyColumn.consume('325'), 3.25);
   });
 
   test('rejects invalid numbers, quantities and out-of-range amounts', ({ assert }) => {

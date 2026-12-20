@@ -1,6 +1,5 @@
 import { CountryCode } from '#types/enum/country_code';
 import { Currency } from '#types/enum/currency_code';
-import { DeliveryMethod } from '#types/enum/delivery_method';
 import { PaymentMethod } from '#types/enum/payment_method';
 import { OrderCreateRequestDto } from '#types/order';
 
@@ -11,11 +10,8 @@ export const orderCreateDifferentItemsCurrency: OrderCreateRequestDto = {
   phoneNumber: '1234567890',
   paymentMethod: PaymentMethod.BANK_TRANSFER,
   delivery: {
-    method: DeliveryMethod.HOME_DELIVERY,
-    courier: 'FAST_SHIP',
-    deliveryCurrency: Currency.PLN,
-    deliveryPrice: 5.99,
-    deliveryVatRate: 0.19,
+    optionId: 1,
+    countryCode: CountryCode.DE,
     address: {
       streetName: 'Main Street',
       streetNumber: '123',

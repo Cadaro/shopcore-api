@@ -10,7 +10,6 @@ import {
 import { OrderCreateRequestDto, OrderSkuDto } from '#types/order';
 import { Currency } from '#types/enum/currency_code';
 import { test } from '@japa/runner';
-import { DeliveryMethod } from '#types/enum/delivery_method';
 import { PaymentMethod } from '#types/enum/payment_method';
 import User from '#models/user';
 import { randomUUID } from 'crypto';
@@ -56,12 +55,9 @@ test.group('Invoices create', (group) => {
       phoneNumber: '123456789',
       paymentMethod: PaymentMethod.BANK_TRANSFER,
       delivery: {
-        method: DeliveryMethod.PICKUP_POINT,
+        optionId: 3,
+        countryCode: CountryCode.PL,
         pickupPointId: 'pickup-123',
-        courier: 'GLOBAL COURIER',
-        deliveryCurrency: Currency.PLN,
-        deliveryPrice: 12.99,
-        deliveryVatRate: 0.23,
       },
       items: items,
     };
@@ -72,12 +68,9 @@ test.group('Invoices create', (group) => {
       phoneNumber: '123456789',
       paymentMethod: PaymentMethod.BANK_TRANSFER,
       delivery: {
-        method: DeliveryMethod.PICKUP_POINT,
+        optionId: 3,
+        countryCode: CountryCode.PL,
         pickupPointId: 'pickup-123',
-        courier: 'GLOBAL COURIER',
-        deliveryCurrency: Currency.PLN,
-        deliveryPrice: 12.99,
-        deliveryVatRate: 0.23,
       },
       items: items,
     };

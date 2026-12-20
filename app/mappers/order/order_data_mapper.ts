@@ -4,7 +4,7 @@ import {
   OrderSummaryDto,
   OrderWithDetailsDb,
   OrderDataDto,
-  OrderCreateRequestDto,
+  ResolvedOrderCreateDto,
   OrderHeadDb,
 } from '#types/order';
 import { OrderStatus } from '#types/enum/order_status';
@@ -130,7 +130,7 @@ export default class OrderDataMapper {
   }
 
   mapOrderCreateRequestTypeToOrderWithDetailsModel(
-    orderCreate: OrderCreateRequestDto
+    orderCreate: ResolvedOrderCreateDto
   ): OrderWithDetailsDb {
     //check if all items have the same currency
     const allItemsSameCurrency = orderCreate.items.every(
@@ -161,7 +161,10 @@ export default class OrderDataMapper {
           : OrderStatus.WAITING_FOR_PAYMENT,
       courier: orderCreate.delivery.courier,
       deliveryMethod: orderCreate.delivery.method,
-      pickupPointId: orderCreate.delivery.pickupPointId,
+      pickupPointId:
+        orderCreate.delivery.method === DeliveryMethod.PICKUP_POINT
+          ? orderCreate.delivery.pickupPointId
+          : undefined,
       additionalNote: orderCreate.delivery.additionalNote,
       deliveryPrice: orderCreate.delivery.deliveryPrice,
       deliveryCurrency: orderCreate.delivery.deliveryCurrency,

@@ -14,6 +14,14 @@ export type DeliveryDataDto = {
   deliveryCurrency: Currency;
 };
 
+export type DeliverySelectionDto = {
+  optionId: number;
+  countryCode: CountryCode;
+  address?: Address;
+  pickupPointId?: string;
+  additionalNote?: string;
+};
+
 export type DeliveryAddressDb = {
   streetName: string;
   streetNumber: string;

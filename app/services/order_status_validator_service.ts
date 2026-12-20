@@ -268,7 +268,11 @@ export class OrderStatusValidatorService {
    * @returns Object containing all possible complete paths
    */
   public static getCompletePaths(deliveryMethod: DeliveryMethod) {
-    return this.DELIVERY_METHOD_PATHS[deliveryMethod];
+    return this.DELIVERY_METHOD_PATHS[
+      deliveryMethod === DeliveryMethod.PERSONAL_PICKUP
+        ? DeliveryMethod.HOME_DELIVERY
+        : deliveryMethod
+    ];
   }
 
   /**

@@ -1,5 +1,5 @@
 import { Currency } from '#types/enum/currency_code';
-import { DeliveryMethod } from '#types/enum/delivery_method';
+import { CountryCode } from '#types/enum/country_code';
 import { PaymentMethod } from '#types/enum/payment_method';
 import { OrderCreateRequestDto } from '#types/order';
 
@@ -10,12 +10,9 @@ export const orderCreatePickupPointCOD: OrderCreateRequestDto = {
   phoneNumber: '1234567890',
   paymentMethod: PaymentMethod.CASH_ON_DELIVERY,
   delivery: {
-    method: DeliveryMethod.PICKUP_POINT,
+    optionId: 2,
+    countryCode: CountryCode.CH,
     pickupPointId: 'pickup-123',
-    courier: 'GLOBAL COURIER SERVICE',
-    deliveryCurrency: Currency.CHF,
-    deliveryPrice: 5.99,
-    deliveryVatRate: 0.19,
   },
   items: [
     {

@@ -19,6 +19,7 @@ test.group('Database integrity constraints', () => {
     phoneNumber: '',
     courier: '',
     deliveryMethod: DeliveryMethod.PICKUP_POINT,
+    deliveryOptionId: 1,
     deliveryPrice: 0,
     deliveryCurrency: Currency.EUR,
     deliveryVatRate: 0,
