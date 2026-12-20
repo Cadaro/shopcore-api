@@ -1,6 +1,6 @@
 import Order from '#models/order';
 import {
-  OrderDetailDb,
+  OrderDetailCreateDb,
   OrderSummaryDto,
   OrderWithDetailsDb,
   OrderDataDto,
@@ -34,6 +34,7 @@ export default class OrderDataMapper {
       },
       details: orderModel.details.map((sku) => ({
         itemId: sku.itemId,
+        sku: sku.sku,
         itemName: sku.itemName,
         qty: sku.qty,
         itemPrice: sku.itemPrice,
@@ -172,9 +173,9 @@ export default class OrderDataMapper {
       paymentMethod: orderCreate.paymentMethod,
     };
     logger.info(`Mapped order head: ${JSON.stringify(orderHeadDb)}`);
-    const orderSkuDb: Array<OrderDetailDb> = [];
+    const orderSkuDb: Array<OrderDetailCreateDb> = [];
     orderCreate.items.map((sku) => {
-      const result: OrderDetailDb = {
+      const result: OrderDetailCreateDb = {
         itemId: sku.itemId,
         itemName: sku.itemName,
         qty: sku.qty,

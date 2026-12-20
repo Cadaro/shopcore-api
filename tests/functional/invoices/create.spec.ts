@@ -7,7 +7,7 @@ import {
   InvoiceNumberOptions,
   OrderInvoiceData,
 } from '#types/invoice';
-import { OrderCreateRequestDto, OrderSkuDto } from '#types/order';
+import { OrderCreateItemDto, OrderCreateRequestDto } from '#types/order';
 import { Currency } from '#types/enum/currency_code';
 import { test } from '@japa/runner';
 import { PaymentMethod } from '#types/enum/payment_method';
@@ -36,7 +36,7 @@ test.group('Invoices create', (group) => {
         vatRate: 0.23,
       },
     ];
-    const items: Array<OrderSkuDto> = [];
+    const items: Array<OrderCreateItemDto> = [];
     invoiceItems.forEach((item) => {
       items.push({
         itemId: item.itemId,

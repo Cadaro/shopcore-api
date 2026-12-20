@@ -19,8 +19,9 @@ test.group('Database integrity constraints', () => {
     phoneNumber: '',
     courier: '',
     deliveryMethod: DeliveryMethod.PICKUP_POINT,
-    deliveryOptionId: 1,
     deliveryPrice: 0,
+    deliveryOptionId: 0,
+    cheapestDeliveryPrice: 0,
     deliveryCurrency: Currency.EUR,
     deliveryVatRate: 0,
     paymentMethod: PaymentMethod.BANK_TRANSFER,
@@ -64,17 +65,19 @@ test.group('Database integrity constraints', () => {
     const user = await new CreateUser(generateRoleUser()).create();
     const order = await Order.create(orderAttributes(randomUUID(), user.uuid));
     const itemId = randomUUID();
+    const sku = `IN${itemId.slice(0, 3).toUpperCase()}-NC${itemId.slice(3, 5).toUpperCase()}-M`;
     await Stock.create({
       itemId,
       itemDescription: 'Integrity constraint test item',
       name: 'Integrity constraint test item',
-      sku: `IN${itemId.slice(0, 3).toUpperCase()}-NC${itemId.slice(3, 5).toUpperCase()}-M`,
+      sku,
       size: 'M',
       availableQty: 1,
     });
     const detail = {
       orderId: order.orderId,
       itemId,
+      sku,
       itemName: 'Integrity constraint test item',
       qty: 1,
       itemPrice: 1,

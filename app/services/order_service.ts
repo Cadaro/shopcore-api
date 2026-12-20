@@ -25,6 +25,7 @@ import { orderSortColumns } from '#common/pagination';
 import OrderDetail from '#models/order_detail';
 import type { CanceledOrderStockItem } from '#types/stock';
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database';
+import Stock from '#models/stock';
 import DeliveryOptionService from '#services/delivery_option_service';
 
 export default class OrderService implements OrderServiceBase {
@@ -106,6 +107,20 @@ export default class OrderService implements OrderServiceBase {
       logger.info(`Mapped orderHeadWithDetails for order ${mappedOrder.orderHead.orderId}`);
 
       await this.stockService.updateStock(orderCreate.items, trx);
+      const stocks = await Stock.query({ client: trx })
+        .whereIn(
+          'itemId',
+          orderCreate.items.map((item) => item.itemId)
+        )
+        .forUpdate();
+      const skuByItemId = new Map(stocks.map((stock) => [stock.itemId, stock.sku]));
+      const orderDetails = mappedOrder.details.map((detail) => {
+        const sku = skuByItemId.get(detail.itemId);
+        if (!sku) {
+          throw new NotFoundException(`Stock for item ${detail.itemId} not found`);
+        }
+        return { ...detail, sku };
+      });
       const savedOrderHead = await Order.create(
         {
           ...mappedOrder.orderHead,
@@ -117,7 +132,7 @@ export default class OrderService implements OrderServiceBase {
       );
       const savedOrderSku = await savedOrderHead
         .related('details')
-        .createMany(mappedOrder.details, { client: trx });
+        .createMany(orderDetails, { client: trx });
 
       let savedDeliveryAddress;
       if (selected.delivery.method === DeliveryMethod.HOME_DELIVERY) {

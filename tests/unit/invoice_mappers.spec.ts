@@ -56,6 +56,7 @@ test.group('Invoice mappers', () => {
       mapper.mapInvoiceDetails([
         {
           itemId: 'item-1',
+          sku: 'BOOK-1',
           itemName: 'Book',
           qty: 2,
           itemPrice: 12.5,

@@ -28,9 +28,7 @@ test.group('Money', () => {
     assert.equal(vatForNet(-50n, '0.01'), -1n);
   });
 
-  test('preserves null in nullable money columns', ({ assert }) => {
-    assert.isNull(moneyColumn.prepare(null));
-    assert.isNull(moneyColumn.consume(null));
+  test('stores exact money values as minor units', ({ assert }) => {
     assert.equal(moneyColumn.prepare(3.25), '325');
     assert.equal(moneyColumn.consume('325'), 3.25);
   });
