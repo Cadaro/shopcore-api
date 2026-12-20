@@ -10,6 +10,8 @@ These rules are mandatory for automated code agents working in this repository.
 4. Do not remove, change, or shorten the prefix.
 5. After branch creation, verify current branch name is an exact match.
 6. If branch name is unclear or any step fails, stop and ask before coding.
+7. Agent-generated fallback names are forbidden. Never continue work on a branch that does not exactly match the issue-defined name.
+8. If an app-managed rename strips prefix (for example creates `delivery-options-catalog` instead of `feature/delivery-options-catalog`), treat it as a hard block and request correction through an authorized mechanism before any file edits.
 
 ## 2) Testing requirements
 
@@ -44,11 +46,40 @@ These rules are mandatory for automated code agents working in this repository.
    - Preferred:
      - `const someData = await this.someService.fetchSomeData(param1, param2)`
      - `return response.ok(someData)`
+8. Service return contracts:
+   - Service methods must declare explicit DTO return types (for example: `async someFunction(param1, param2): Promise<ReturnedDto>`).
+   - Returning entity DTOs from service methods is forbidden when endpoint/service contract requires a dedicated response DTO.
+9. DTO mapping rules:
+   - For rich entities or responses with many fields, map to dedicated response DTOs using dedicated mappers.
+   - For minimal responses (about 2-3 fields), inline mapping in service is acceptable and a dedicated mapper is optional.
+10. Routing architecture discipline:
+
+- Every new endpoint in `routes.ts` must follow the repository routing structure, naming, and module boundaries.
+- Validate that route/controller/service wiring is correct (method, path, middleware, controller action) before closing the task.
+
+11. Domain-service boundaries:
+
+- Do not mix separate business processes in one service when they are distinct domains.
+- Example: order payment processing and refund processing are separate concerns and must be implemented in separate services/flows.
+
+12. Controller and routing naming conventions:
+
+- Use `index` for listing/reading collection resources.
+- Use `store` for creating/saving new resources.
+- Use `show` for reading a single resource by dedicated identifier parameter.
+- Other method names are allowed only for strict business actions (for example: `cancel` for order cancellation).
+- Names like `adminIndex`, `adminStore`, and similar prefixed variants are forbidden in controllers and routing.
 
 ## 5) Post-change review requirements
 
 1. After implementing code changes and running tests, run a subagent code review.
 2. The review must check consistency with existing repository implementation and programming patterns.
+3. Subagent review is not sufficient by itself. Perform a manual architecture review focused on:
+   - routing consistency,
+   - admin/customer separation,
+   - service/domain boundaries,
+   - DTO contract and mapper usage.
+4. If subagent review misses pattern violations found manually, manual findings are authoritative and must be fixed before completion.
 
 ## 6) Follow-up issue handling
 
@@ -57,6 +88,7 @@ These rules are mandatory for automated code agents working in this repository.
    - `After #<current-issue-number>`
    - `Before #<current-issue-number>`
 3. Treat the newly created issue as a follow-up to the currently executed task.
+4. Do not implement out-of-scope work in the current issue. Capture it only as follow-up work.
 
 ## 7) Pre-implementation planning artifact
 
