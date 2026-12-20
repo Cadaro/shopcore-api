@@ -47,6 +47,14 @@ tags:
     description: Admin category management
   - name: orders
     description: Orders management for authenticated users
+  - name: delivery-options
+    description: Delivery options for checkout
+  - name: payment-webhooks
+    description: Payment provider webhook ingestion
+  - name: order-returns
+    description: Order return request and inspection management
+  - name: order-refunds
+    description: Order refund creation and confirmation management
 components:
   securitySchemes:
     bearerAuth:
@@ -2188,7 +2196,7 @@ paths:
   /api/delivery-options:
     get:
       tags:
-        - orders
+        - delivery-options
       summary: List available delivery options
       description: Returns available catalog entries for the selected country. Customers use a bearer token; guests provide an X-Guest-Token from POST /api/v1/guests. Requests are rate limited.
       parameters:
@@ -2633,7 +2641,7 @@ paths:
   /api/payments/{provider}/webhook:
     post:
       tags:
-        - orders
+        - payment-webhooks
       summary: Receive a payment-provider webhook
       description: Provider callbacks are routed to the named active adapter, verified with that provider's HMAC-SHA256 secret, and deduplicated by provider and eventId. The signed raw JSON body contains an eventId, providerReference, and terminal status.
       parameters:
@@ -2767,7 +2775,7 @@ paths:
           $ref: '#/components/responses/InternalServerError'
   /api/orders/{orderId}/returns:
     get:
-      tags: [orders]
+      tags: [order-returns]
       summary: List returns for an order
       description: Returns belonging to the authenticated customer. Requires `returns.create`.
       x-required-permission: returns.create
@@ -2796,7 +2804,7 @@ paths:
         '404':
           description: Order not found or not owned by the customer
     post:
-      tags: [orders]
+      tags: [order-returns]
       summary: Request an order return
       description: Requests item quantities for an owned DELIVERED order. All submitted units count against the purchased quantity, even if later rejected. Replaying an Idempotency-Key with the same items returns the existing request; reusing it with different items conflicts. Requires `returns.create`.
       x-required-permission: returns.create
@@ -2850,7 +2858,7 @@ paths:
           description: Order is not delivered, item is not part of the order, or submitted quantity exceeds the purchased quantity
   /api/admin/orders/{orderId}/returns:
     get:
-      tags: [orders]
+      tags: [order-returns]
       summary: List order returns for staff
       description: Requires `returns.manage`.
       x-required-permission: returns.manage
@@ -2875,7 +2883,7 @@ paths:
           description: Order not found
   /api/admin/orders/{orderId}/returns/{returnId}/inspect:
     post:
-      tags: [orders]
+      tags: [order-returns]
       summary: Record return inspection outcomes
       description: Accepts and rejects quantities per SKU. Outcomes must account for every submitted unit. Inspections are recorded independently of payment; accepted quantities are refunded only after a successful payment is recorded. Requires `returns.manage`.
       x-required-permission: returns.manage
@@ -2923,7 +2931,7 @@ paths:
           description: Invalid inspection quantities
   /api/admin/orders/{orderId}/refunds:
     get:
-      tags: [orders]
+      tags: [order-refunds]
       summary: List order refund outcomes
       description: Includes pending, succeeded, failed, simulated, and manual refund records. Requires `returns.manage`.
       x-required-permission: returns.manage
@@ -2947,7 +2955,7 @@ paths:
         '404':
           description: Order not found
     post:
-      tags: [orders]
+      tags: [order-refunds]
       summary: Create a staff-reviewed order refund
       description: Use RETURN_TO_SENDER with customerWithdrew (without amount) to calculate a return-to-sender refund, or MANUAL_REVIEW with amount (without customerWithdrew) to enter a staff-reviewed amount. Return-to-sender refunds are idempotent per order; manual-review retries with the same Idempotency-Key and amount return the existing refund. COD refunds remain pending until staff confirms money was returned. Requires `returns.manage`.
       x-required-permission: returns.manage
@@ -3047,7 +3055,7 @@ paths:
           description: Order is not a delivered COD order or amount exceeds order total
   /api/admin/refunds/{refundId}/confirm:
     post:
-      tags: [orders]
+      tags: [order-refunds]
       summary: Confirm a manual refund transfer
       description: Staff attests that money has actually been returned; this never initiates a bank transfer. Requires `returns.manage`.
       x-required-permission: returns.manage
