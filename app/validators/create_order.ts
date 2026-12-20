@@ -1,8 +1,8 @@
 import { Currency } from '#types/enum/currency_code';
-import { DeliveryMethod } from '#types/enum/delivery_method';
 import vine, { SimpleMessagesProvider } from '@vinejs/vine';
 import { Address } from '#validators/types/address';
 import { PaymentMethod } from '#types/enum/payment_method';
+import { CountryCode } from '#types/enum/country_code';
 
 export const createOrderDetailValidator = vine.compile(
   vine.object({
@@ -17,19 +17,11 @@ export const createOrderDetailValidator = vine.compile(
     email: vine.string().email(),
     phoneNumber: vine.string().minLength(7).maxLength(20),
     delivery: vine.object({
-      courier: vine.string().minLength(3).maxLength(50),
-      method: vine.enum(DeliveryMethod),
-      address: Address.optional().requiredWhen('method', '=', DeliveryMethod.HOME_DELIVERY),
-      pickupPointId: vine
-        .string()
-        .minLength(3)
-        .maxLength(50)
-        .optional()
-        .requiredWhen('method', '=', DeliveryMethod.PICKUP_POINT),
+      optionId: vine.number({ strict: true }).positive().withoutDecimals().max(4294967295),
+      countryCode: vine.enum(CountryCode),
+      address: Address.optional(),
+      pickupPointId: vine.string().minLength(3).maxLength(50).optional(),
       additionalNote: vine.string().maxLength(50).optional(),
-      deliveryPrice: vine.number({ strict: true }).min(0).decimal(2).max(999999999999.99),
-      deliveryVatRate: vine.number({ strict: true }),
-      deliveryCurrency: vine.enum(Currency),
     }),
     paymentMethod: vine.enum(PaymentMethod),
     items: vine
@@ -67,13 +59,10 @@ const fields = {
   'companyName': 'companyName',
   'email': 'email',
   'phoneNumber': 'phoneNumber',
-  'delivery.courier': 'courier',
-  'delivery.method': 'method',
+  'delivery.optionId': 'optionId',
   'delivery.address': 'address',
   'delivery.pickupPointId': 'pickupPointId',
   'delivery.additionalNote': 'additionalNote',
-  'delivery.deliveryPrice': 'deliveryPrice',
-  'delivery.currency': 'currency',
   'items.*.itemId': 'itemId',
   'items.*.itemName': 'itemName',
   'items.*.qty': 'qty',

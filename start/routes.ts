@@ -22,6 +22,7 @@ import AdminCategoriesController from '#controllers/admin_categories_controller'
 import InvoiceCustomersController from '#controllers/invoice_customers_controller';
 import GuestsController from '#controllers/guests_controller';
 import PaymentsController from '#controllers/payments_controller';
+import DeliveryOptionsController from '#controllers/delivery_options_controller';
 import { Permission } from '#types/enum/permission';
 import { guestSessionCreationThrottle, loginThrottle, registrationThrottle } from '#start/limiter';
 
@@ -41,6 +42,9 @@ router
 
     // Customer-facing domain routes
     router.group(() => {
+      router
+        .get('delivery-options', [DeliveryOptionsController, 'index'])
+        .use(middleware.businessRateLimit({ group: 'read', allowGuests: true }));
       // Stocks
       router
         .resource('stocks', StocksController)

@@ -39,6 +39,24 @@ are separate follow-up workflows; recovered units are not automatically linked
 to a replacement SKU. Cancellation, stock changes, and status history commit
 atomically. See [the order status workflow](docs/order-status-validator.md).
 
+# Delivery options
+
+`GET /api/delivery-options?countryCode=DE` lists available checkout options for
+the selected country, including their prices in major currency units. Guests must first create a session with
+`POST /api/v1/guests` and send its token as `X-Guest-Token`; customers use their
+bearer token. Create an order with `delivery.optionId`, `delivery.countryCode` and the
+address or pickup-point ID required by the selected method. The server resolves
+the delivery price, VAT and currency; client-supplied delivery prices are ignored.
+The option must belong to the selected country, and home-delivery addresses
+must have the same country code.
+
+Maintain `delivery_options` using a Lucid seeder following
+`database/seeders/delivery_option_seeder.ts`; the supplied entries are for test
+and development only and are not production prices. The database assigns each
+option a stable integer ID. Configure a supported country, currency and method,
+non-negative prices, VAT rates, and availability. Use `PERSONAL_PICKUP` for
+collection in person.
+
 # Payments
 
 Prepaid `BANK_TRANSFER` orders begin in `WAITING_FOR_PAYMENT`; cash-on-delivery

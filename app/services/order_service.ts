@@ -25,12 +25,14 @@ import { orderSortColumns } from '#common/pagination';
 import OrderDetail from '#models/order_detail';
 import type { CanceledOrderStockItem } from '#types/stock';
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database';
+import DeliveryOptionService from '#services/delivery_option_service';
 
 export default class OrderService implements OrderServiceBase {
   private orderDataMapper = new OrderDataMapper();
   private paginationDataMapper = new PaginationDataMapper();
   private stockService = new StockService();
   private orderHistoryService = new OrderHistoryService();
+  private deliveryOptionService = new DeliveryOptionService();
 
   async fetchItemsForStockRestoration(
     orderId: string,
@@ -84,16 +86,33 @@ export default class OrderService implements OrderServiceBase {
 
   async createOrder(orderCreate: OrderCreateRequestDto, userId: string): Promise<OrderCreatedDto> {
     logger.info(`Received request to create order for user ${userId}`);
+    const firstItem = orderCreate.items[0];
+    if (!firstItem) {
+      throw new DomainRuleException('Order must contain at least one item', [
+        { field: 'items', rule: 'minLength', message: 'Order must contain at least one item' },
+      ]);
+    }
     const result = await db.transaction(async (trx) => {
+      const selected = await this.deliveryOptionService.resolveSelection(
+        orderCreate.delivery,
+        firstItem.currency,
+        trx
+      );
+      const resolvedOrder = { ...orderCreate, delivery: selected.delivery };
       logger.info('Mapping order create request to order model');
       logger.info(`Order create request: ${JSON.stringify(orderCreate)}`);
       const mappedOrder =
-        this.orderDataMapper.mapOrderCreateRequestTypeToOrderWithDetailsModel(orderCreate);
+        this.orderDataMapper.mapOrderCreateRequestTypeToOrderWithDetailsModel(resolvedOrder);
       logger.info(`Mapped orderHeadWithDetails for order ${mappedOrder.orderHead.orderId}`);
 
       await this.stockService.updateStock(orderCreate.items, trx);
       const savedOrderHead = await Order.create(
-        { ...mappedOrder.orderHead, userId },
+        {
+          ...mappedOrder.orderHead,
+          userId,
+          deliveryOptionId: selected.optionId,
+          cheapestDeliveryPrice: selected.cheapestDeliveryPrice,
+        },
         { client: trx }
       );
       const savedOrderSku = await savedOrderHead
@@ -101,7 +120,7 @@ export default class OrderService implements OrderServiceBase {
         .createMany(mappedOrder.details, { client: trx });
 
       let savedDeliveryAddress;
-      if (orderCreate.delivery.method === DeliveryMethod.HOME_DELIVERY) {
+      if (selected.delivery.method === DeliveryMethod.HOME_DELIVERY) {
         logger.info(
           `Creating delivery address for order ${savedOrderHead.orderId} and delivery method HOME_DELIVERY`
         );
@@ -117,7 +136,7 @@ export default class OrderService implements OrderServiceBase {
       if (
         !savedOrderHead ||
         !savedOrderSku ||
-        (orderCreate.delivery.method === DeliveryMethod.HOME_DELIVERY && !savedDeliveryAddress)
+        (selected.delivery.method === DeliveryMethod.HOME_DELIVERY && !savedDeliveryAddress)
       ) {
         throw new InternalServerException(
           `Could not create new order ${mappedOrder.orderHead.orderId}`

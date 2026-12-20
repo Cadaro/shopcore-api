@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import { DeliveryDataDto } from '#types/delivery_data';
+import { DeliveryDataDto, DeliverySelectionDto } from '#types/delivery_data';
 import { DeliveryMethod } from '#types/enum/delivery_method';
 import { OrderStatus } from '#types/enum/order_status';
 import { Currency } from '#types/enum/currency_code';
@@ -92,8 +92,12 @@ export type OrderCreateRequestDto = {
   email: string;
   phoneNumber: string;
   paymentMethod: PaymentMethod;
-  delivery: DeliveryDataDto;
+  delivery: DeliverySelectionDto;
   items: Array<OrderSkuDto>;
+};
+
+export type ResolvedOrderCreateDto = Omit<OrderCreateRequestDto, 'delivery'> & {
+  delivery: DeliveryDataDto;
 };
 
 /**
