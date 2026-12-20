@@ -13,7 +13,7 @@ test.group('Show Order Details', () => {
   test("should return order's details", async ({ client, assert }) => {
     const user = await new CreateUser(generateRoleUser()).create();
     const token = await tokenService.createToken(user);
-    await orderService.createOrder(orderCreatePickupPointCOD, user.uuid);
+    const createdOrder = await orderService.createOrder(orderCreatePickupPointCOD, user.uuid);
 
     const responseOrderList = await client
       .get('/api/orders')
@@ -54,6 +54,7 @@ test.group('Show Order Details', () => {
     assert.isArray(orderDataDto.details);
     assert.onlyProperties(orderDataDto.details[0], [
       'itemId',
+      'sku',
       'qty',
       'itemPrice',
       'currency',
@@ -61,5 +62,6 @@ test.group('Show Order Details', () => {
       'vatAmount',
       'vatRate',
     ]);
+    assert.equal(orderDataDto.details[0].sku, createdOrder.details[0].sku);
   });
 });

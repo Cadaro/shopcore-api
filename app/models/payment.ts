@@ -25,6 +25,12 @@ export default class Payment extends BaseModel {
   declare idempotencyKey: string;
 
   @column()
+  declare createdBy: string | null;
+
+  @column()
+  declare updatedBy: string | null;
+
+  @column()
   declare amount: number;
 
   @column()

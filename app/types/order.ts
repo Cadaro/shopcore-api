@@ -17,6 +17,7 @@ import { PaymentMethod } from './enum/payment_method.js';
  */
 export type OrderSkuDto = {
   itemId: string;
+  sku: string;
   itemName: string;
   qty: number;
   itemPrice: number;
@@ -24,6 +25,8 @@ export type OrderSkuDto = {
   vatAmount: number;
   vatRate: number;
 };
+
+export type OrderCreateItemDto = Omit<OrderSkuDto, 'sku'>;
 
 /**
  * Represents the head information of an order.
@@ -93,7 +96,7 @@ export type OrderCreateRequestDto = {
   phoneNumber: string;
   paymentMethod: PaymentMethod;
   delivery: DeliverySelectionDto;
-  items: Array<OrderSkuDto>;
+  items: Array<OrderCreateItemDto>;
 };
 
 export type ResolvedOrderCreateDto = Omit<OrderCreateRequestDto, 'delivery'> & {
@@ -130,6 +133,7 @@ export type OrderHeadDb = {
 
 export type OrderDetailDb = {
   itemId: string;
+  sku: string;
   itemName: string;
   qty: number;
   itemPrice: number;
@@ -138,6 +142,8 @@ export type OrderDetailDb = {
   vatRate: number;
 };
 
+export type OrderDetailCreateDb = Omit<OrderDetailDb, 'sku'>;
+
 export type OrderWithDetailsDb = { orderHead: OrderHeadDb } & {
-  details: Array<OrderDetailDb>;
+  details: Array<OrderDetailCreateDb>;
 };

@@ -75,7 +75,7 @@ export default class DeliveryOptionService {
     );
     const cheapestDeliveryPrice = eligible.length
       ? Math.min(...eligible.map((option) => option.price))
-      : null;
+      : 0;
     return {
       optionId: selected.id,
       cheapestDeliveryPrice,

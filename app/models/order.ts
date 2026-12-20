@@ -67,7 +67,7 @@ export default class Order extends BaseModel {
   declare deliveryOptionId: number;
 
   @column(moneyColumn)
-  declare cheapestDeliveryPrice: number | null;
+  declare cheapestDeliveryPrice: number;
 
   @column()
   declare deliveryCurrency: Currency;

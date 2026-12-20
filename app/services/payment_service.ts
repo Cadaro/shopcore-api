@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { inject } from '@adonisjs/core';
 import db from '@adonisjs/lucid/services/db';
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database';
@@ -92,6 +92,8 @@ export default class PaymentService {
           provider: provider.name,
           providerReference: null,
           idempotencyKey,
+          createdBy: userId,
+          updatedBy: null,
           amount: totalAmount,
           currency: order.deliveryCurrency,
           status: PaymentStatus.PENDING,
@@ -175,6 +177,81 @@ export default class PaymentService {
         { provider: provider.name, eventId: event.eventId, paymentId: payment.id },
         { client: trx }
       );
+    });
+  }
+
+  async recordCashOnDeliveryPayment(
+    orderId: string,
+    staffId: string,
+    amount: number
+  ): Promise<void> {
+    await db.transaction(async (trx) => {
+      const order = await Order.query({ client: trx })
+        .where('orderId', orderId)
+        .forUpdate()
+        .first();
+      if (!order) {
+        throw new NotFoundException(`Order ${orderId} not found`);
+      }
+      if (
+        order.paymentMethod !== PaymentMethod.CASH_ON_DELIVERY ||
+        order.status !== OrderStatus.DELIVERED
+      ) {
+        throw new DomainRuleException(
+          'Cash-on-delivery payment can only be recorded for delivered COD orders'
+        );
+      }
+
+      let amountMinor: bigint;
+      try {
+        amountMinor = toMinor(amount);
+      } catch (error) {
+        if (error instanceof RangeError) {
+          throw new DomainRuleException('Recorded COD payment is outside the supported range');
+        }
+        throw error;
+      }
+      const amountMinorNumber = Number(amountMinor);
+      const details = await OrderDetail.query({ client: trx }).where('orderId', orderId);
+      const dueMinor = Number(
+        details.reduce((sum, item) => sum + toMinor(item.itemPrice) * BigInt(item.qty), 0n) +
+          toMinor(order.deliveryPrice)
+      );
+      if (
+        !Number.isSafeInteger(amountMinorNumber) ||
+        amountMinorNumber <= 0 ||
+        amountMinorNumber > dueMinor
+      ) {
+        throw new DomainRuleException(
+          'Recorded COD payment must be positive and no greater than the order total'
+        );
+      }
+
+      const existing = await Payment.query({ client: trx })
+        .where('orderId', orderId)
+        .where('provider', 'cash_on_delivery')
+        .forUpdate()
+        .first();
+      if (existing) {
+        if (Number(existing.amount) !== amountMinorNumber) {
+          throw new ConflictException('Cash-on-delivery payment has already been recorded');
+        }
+      } else {
+        await Payment.create(
+          {
+            orderId,
+            provider: 'cash_on_delivery',
+            providerReference: `cod_${randomUUID()}`,
+            idempotencyKey: `cod-payment:${orderId}`,
+            createdBy: staffId,
+            updatedBy: null,
+            amount: amountMinorNumber,
+            currency: order.deliveryCurrency,
+            status: PaymentStatus.SUCCEEDED,
+          },
+          { client: trx }
+        );
+      }
     });
   }
 

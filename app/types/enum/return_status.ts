@@ -1,0 +1,6 @@
+export enum ReturnStatus {
+  REQUESTED = 'REQUESTED',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+  REFUNDED = 'REFUNDED',
+}

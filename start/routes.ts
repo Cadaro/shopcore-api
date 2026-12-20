@@ -22,6 +22,8 @@ import AdminCategoriesController from '#controllers/admin_categories_controller'
 import InvoiceCustomersController from '#controllers/invoice_customers_controller';
 import GuestsController from '#controllers/guests_controller';
 import PaymentsController from '#controllers/payments_controller';
+import CustomerReturnsController from '#controllers/customer_returns_controller';
+import AdminReturnsController from '#controllers/admin_returns_controller';
 import DeliveryOptionsController from '#controllers/delivery_options_controller';
 import { Permission } from '#types/enum/permission';
 import { guestSessionCreationThrottle, loginThrottle, registrationThrottle } from '#start/limiter';
@@ -68,6 +70,14 @@ router
         .use('show', middleware.businessRateLimit({ group: 'read' }));
       router
         .group(() => {
+          router
+            .get(':orderId/returns', [CustomerReturnsController, 'index'])
+            .use(middleware.permission({ permission: Permission.RETURNS_CREATE }))
+            .use(middleware.businessRateLimit({ group: 'read' }));
+          router
+            .post(':orderId/returns', [CustomerReturnsController, 'store'])
+            .use(middleware.permission({ permission: Permission.RETURNS_CREATE }))
+            .use(middleware.businessRateLimit({ group: 'write' }));
           router
             .post(':orderId/cancel', [OrdersController, 'cancel'])
             .use(middleware.permission({ permission: Permission.ORDERS_CREATE }))
@@ -173,6 +183,26 @@ router
         router
           .group(() => {
             router
+              .get(':orderId/returns', [AdminReturnsController, 'index'])
+              .use(middleware.permission({ permission: Permission.RETURNS_MANAGE }))
+              .use(middleware.businessRateLimit({ group: 'read' }));
+            router
+              .post(':orderId/returns/:returnId/inspect', [AdminReturnsController, 'inspect'])
+              .use(middleware.permission({ permission: Permission.RETURNS_MANAGE }))
+              .use(middleware.businessRateLimit({ group: 'write' }));
+            router
+              .get(':orderId/refunds', [AdminReturnsController, 'refunds'])
+              .use(middleware.permission({ permission: Permission.RETURNS_MANAGE }))
+              .use(middleware.businessRateLimit({ group: 'read' }));
+            router
+              .post(':orderId/refunds', [AdminReturnsController, 'createRefund'])
+              .use(middleware.permission({ permission: Permission.RETURNS_MANAGE }))
+              .use(middleware.businessRateLimit({ group: 'write' }));
+            router
+              .post(':orderId/cod-payment', [AdminReturnsController, 'recordCodPayment'])
+              .use(middleware.permission({ permission: Permission.ORDERS_MANAGE }))
+              .use(middleware.businessRateLimit({ group: 'write' }));
+            router
               .get(':orderId/status-history', [AdminOrderStatusController, 'history'])
               .use(middleware.permission({ permission: Permission.ORDERS_MANAGE }))
               .use(middleware.businessRateLimit({ group: 'read' }));
@@ -186,6 +216,14 @@ router
               .use(middleware.businessRateLimit({ group: 'write' }));
           })
           .prefix('orders');
+        router
+          .group(() => {
+            router
+              .post(':refundId/confirm', [AdminReturnsController, 'confirmManualRefund'])
+              .use(middleware.permission({ permission: Permission.RETURNS_MANAGE }))
+              .use(middleware.businessRateLimit({ group: 'write' }));
+          })
+          .prefix('refunds');
       })
       .prefix('admin');
     // Authentication routes

@@ -14,6 +14,9 @@ export default class OrderDetail extends BaseModel {
   declare itemId: string;
 
   @column()
+  declare sku: string;
+
+  @column()
   declare itemName: string;
 
   @column()

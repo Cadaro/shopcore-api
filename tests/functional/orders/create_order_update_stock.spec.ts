@@ -56,6 +56,7 @@ test.group('Orders create for stock update', () => {
     assert.onlyProperties(orderCreated, ['orderId', 'details']);
     assert.onlyProperties(orderCreated.details[0], [
       'itemId',
+      'sku',
       'qty',
       'itemPrice',
       'currency',
@@ -63,9 +64,17 @@ test.group('Orders create for stock update', () => {
       'vatAmount',
       'vatRate',
     ]);
+    assert.equal(orderCreated.details[0].sku, before.sku);
     const after = await Stock.findByOrFail('itemId', itemId);
     assert.equal(after.availableQty, 1);
     assert.equal(after.version, before.version + 1);
+  });
+
+  test('rejects orders without items before opening a transaction', async ({ assert }) => {
+    const request = { ...orderCreateWithAvailableStock, items: [] };
+    await assert.rejects(async () => {
+      await new OrderService().createOrder(request, 'missing-user');
+    }, /Order must contain at least one item/);
   });
 
   test('should roll back the order when stock is insufficient', async ({ client, assert }) => {

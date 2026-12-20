@@ -301,7 +301,7 @@ test.group('Delivery options', (group) => {
     }
   });
 
-  test('records no cheapest delivery when only personal pickup is available', async ({
+  test('uses zero as the cheapest delivery when only personal pickup is available', async ({
     client,
     assert,
   }) => {
@@ -318,6 +318,6 @@ test.group('Delivery options', (group) => {
       });
     response.assertStatus(201);
     const order = await Order.findByOrFail('orderId', response.body().orderId);
-    assert.isNull(order.cheapestDeliveryPrice);
+    assert.equal(order.cheapestDeliveryPrice, 0);
   });
 });
