@@ -4,96 +4,56 @@ These rules are mandatory for automated code agents working in this repository.
 
 ## 1) Issue-first workflow and branch creation
 
-1. Read the full issue before making any change.
-2. Read branch name from issue section **"Branch naming"**.
-3. Create branch with the exact branch name from the issue, including prefix and slash (for example: `feature/admin-order-management`).
-4. Do not remove, change, or shorten the prefix.
-5. After branch creation, verify current branch name is an exact match.
-6. If branch name is unclear or any step fails, stop and ask before coding.
-7. Agent-generated fallback names are forbidden. Never continue work on a branch that does not exactly match the issue-defined name.
-8. If an app-managed rename strips prefix (for example creates `delivery-options-catalog` instead of `feature/delivery-options-catalog`), treat it as a hard block and request correction through an authorized mechanism before any file edits.
+1. Read the full issue before making any change and extract the exact branch name from the **"Branch naming"** section.
+2. Create and checkout the branch via terminal using the exact name from the issue, keeping the prefix and slash (for example: `feature/admin-order-management`):
+   `git checkout -b <exact-branch-name>`
+3. Verify `git branch --show-current` matches the issue-defined name exactly. Agent-generated fallback names or stripped prefixes are forbidden.
+4. If the branch name is missing, unclear, or branch creation fails, stop and ask before editing any files.
+5. Present a concise implementation plan in chat and wait for explicit user approval before starting implementation. (Do not create GitHub issue attachments or comments unless explicitly asked).
+6. Do not implement out-of-scope fixes during the task; list any discovered issues briefly under an "Out of scope / Follow-up suggestions" section in the final PR description.
 
-## 2) Testing requirements
+## 2) Testing and validation commands
 
-1. Run tests in Docker with Redis and MySQL using `.env.test` prepared from `.env.test.example`.
-2. If tests cannot be run, report:
-   - exact command attempted,
-   - exact failure reason,
-   - what is required to run tests successfully.
-3. Before finishing work, run the full test suite for the repository. Do not run only newly added or modified tests.
-4. Before opening a PR, run the required validation set and report real results:
-   - tests/coverage using local workflow (`npm test` and `npm run test:coverage`) or CI-mode commands (`npm run test:ci` and `npm run test:coverage:ci`) with test services running,
-   - `npm run lint`,
-   - `npm run typecheck`,
-   - `npm run format:check`,
-   - `npm run build`.
+1. Prepare `.env.test` (if missing) and start test Docker services once (leave containers running between runs; do not run `test:stop` or `test:clean`):
+   `cp -n .env.test.example .env.test && npm run test:services`
+2. During development, run only targeted Japa test files relevant to your changes (never use `test:watch`):
+   `npm run test:ci -- --files="tests/<path-to-test>.spec.ts"`
+3. Before opening a PR, run the full validation suite once and report real results (leave `test:coverage` to CI):
+   `npm run lint && npm run format:check && npm run typecheck && npm run build && npm run test:ci`
+4. If tests or services fail to start, stop and report the exact command attempted, exact error output, and missing prerequisites.
 
-## 3) PR safety
+## 3) Architecture and code conventions
 
-1. Never include sensitive data in PR title, PR description, comments, commits, logs, or attachments, even if it is fake.
-2. Do not include `.env.test.example` in PR changes unless the issue explicitly requires editing that file.
-3. Pull request description structure must follow `.github/pull_request_template.md`.
+Reference implementations (follow their exact file naming, structure, typing, and admin/customer split):
 
-## 4) Architecture and code conventions
+- Customer flow: `app/services/order_service.ts`
+- Admin flow: `app/services/admin_order_service.ts`
 
-1. Prefer `enum` over union types for reusable domain constants.
-2. Place abstract classes in `types/contracts` (not in `types` root).
-3. Keep admin endpoints and customer endpoints separated into dedicated route/controller/service paths.
-4. If admin and customer services implement similar business logic, create a shared base service and let both admin and customer services inherit from it.
-5. Method overriding after inheritance is allowed when admin/customer behavior must differ; keep common logic in the base service and override only the domain-specific part.
-6. If introducing `extends` and `override` is unnecessary or adds complexity, keep separate admin and customer logic instead of forcing shared abstractions.
-7. In controllers, do not inline awaited service calls directly inside `return response.*(...)`. First assign result to a local variable, then return the response with that variable.
-   - Preferred:
-     - `const someData = await this.someService.fetchSomeData(param1, param2)`
-     - `return response.ok(someData)`
-8. Service return contracts:
-   - Service methods must declare explicit DTO return types (for example: `async someFunction(param1, param2): Promise<ReturnedDto>`).
-   - Returning entity DTOs from service methods is forbidden when endpoint/service contract requires a dedicated response DTO.
-9. DTO mapping rules:
-   - For rich entities or responses with many fields, map to dedicated response DTOs using dedicated mappers.
-   - For minimal responses (about 2-3 fields), inline mapping in service is acceptable and a dedicated mapper is optional.
-10. Routing architecture discipline:
+1. **Imports:** Always use Node subpath imports (`#controllers/*`, `#services/*`, `#mappers/*`, `#types/*`, `#validators/*`, `#models/*`, `#common/*`) instead of deep relative paths (`../../`).
+2. **Constants & Contracts:** Prefer `enum` over union types for reusable domain constants. Place abstract classes in `app/types/contracts` (not in `app/types` root).
+3. **Admin vs Customer Separation:** Keep admin and customer endpoints in dedicated route, controller, and service paths.
+4. **Service Inheritance:** When admin and customer services share business logic, extract common logic into a shared base service (`extends`/`override` for domain-specific differences). If inheritance adds unnecessary complexity, keep services separate.
+5. **Domain Boundaries:** Keep distinct business processes in separate services (for example, payment processing and refund processing must not be mixed in one service).
+6. **Controller Rules:**
+   - Never inline `await` calls inside `return response.*(...)`. Assign the result to a local variable first (type is inferred from the service contract), then return it:
+     ```ts
+     const createdOrder = await this.orderService.createOrder(payload, userId);
+     return response.created(createdOrder);
+     ```
+   - Use standard REST action names (`index` for lists, `store` for creation, `show` for single resource by ID) or strict business action verbs (for example: `cancel`). Prefixed method names like `adminIndex` or `adminStore` are forbidden.
+7. **Service Return Contracts & DTOs:**
+   - Write strongly typed service methods with explicit parameter and return type annotations (avoid `any`):
+     ```ts
+     async createOrder(orderCreate: OrderCreateRequestDto, userId: string): Promise<OrderCreatedDto> {
+       // implementation
+     }
+     ```
+   - Never return raw Lucid models or entity DTOs when an endpoint contract requires a response DTO.
+   - Use dedicated mappers (`#mappers/*`) for rich entities or multi-field responses. Inline mapping inside services is acceptable only for minimal responses (2–3 fields).
+8. **Routing Discipline:** Follow existing `start/routes.ts` structure, naming, middleware, and module boundaries.
 
-- Every new endpoint in `routes.ts` must follow the repository routing structure, naming, and module boundaries.
-- Validate that route/controller/service wiring is correct (method, path, middleware, controller action) before closing the task.
+## 4) Self-review and PR safety
 
-11. Domain-service boundaries:
-
-- Do not mix separate business processes in one service when they are distinct domains.
-- Example: order payment processing and refund processing are separate concerns and must be implemented in separate services/flows.
-
-12. Controller and routing naming conventions:
-
-- Use `index` for listing/reading collection resources.
-- Use `store` for creating/saving new resources.
-- Use `show` for reading a single resource by dedicated identifier parameter.
-- Other method names are allowed only for strict business actions (for example: `cancel` for order cancellation).
-- Names like `adminIndex`, `adminStore`, and similar prefixed variants are forbidden in controllers and routing.
-
-## 5) Post-change review requirements
-
-1. After implementing code changes and running tests, run a subagent code review.
-2. The review must check consistency with existing repository implementation and programming patterns.
-3. Subagent review is not sufficient by itself. Perform a manual architecture review focused on:
-   - routing consistency,
-   - admin/customer separation,
-   - service/domain boundaries,
-   - DTO contract and mapper usage.
-4. If subagent review misses pattern violations found manually, manual findings are authoritative and must be fixed before completion.
-
-## 6) Follow-up issue handling
-
-1. If, during task implementation, you identify code that needs a fix or improvement outside the current issue scope, create a new follow-up issue.
-2. Add a relation comment in the new issue using one of these formats:
-   - `After #<current-issue-number>`
-   - `Before #<current-issue-number>`
-3. Treat the newly created issue as a follow-up to the currently executed task.
-4. Do not implement out-of-scope work in the current issue. Capture it only as follow-up work.
-
-## 7) Pre-implementation planning artifact
-
-1. Before starting implementation work, create an implementation plan.
-2. Attach the plan to the current issue as an artifact (for example: a platform-generated issue attachment, file, or plan link visible in the issue context).
-3. If attaching an artifact is not possible, post the plan as an issue comment that starts with `### Implementation plan`.
-4. Obtain explicit user approval of the plan (in chat or on the issue) before starting implementation.
-5. Use the approved plan as the execution baseline for the task.
+1. Before running final validation, inspect `git diff` against Section 3 (routing wiring, admin/customer separation, domain service boundaries, explicit typing, DTO contracts and mappers).
+2. Follow `.github/pull_request_template.md` for the PR description.
+3. Never commit `.env.test.example` (unless explicitly required by the issue) and never include secrets, tokens, or sensitive data—even fake/mock ones—in commits, logs, PR titles, or descriptions.
